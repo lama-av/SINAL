@@ -1,7 +1,7 @@
 SINAL — instruções de uso
-Versão 0.0.0 · 26/11/2026
+Versão 0.1.0 · 26/11/2026
 
-Ainda não há app. Esta versão é só o esqueleto do projeto.
+Ainda não há app. Esta versão é o documento de estrutura (Fase 0): docs/05-estrutura.md.
 
 Quando existir (a partir da 0.2.0):
 - Abra o arquivo index.html no Chrome (duplo clique funciona; não precisa de internet).

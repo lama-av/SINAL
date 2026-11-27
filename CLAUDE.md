@@ -17,7 +17,8 @@ Família: **Motor KV** (motion procedural), **Grão** (caderno riso, `lama-av/Gr
 ## Estado atual
 
 - **0.0.0 (26/11/2026):** esqueleto do repositório e versionamento. Sem código.
-- **Próximo:** 0.1.0 = **Fase 0**, documento de estrutura (pedido #001 no `HANDOFF.md`). **Pare e espere aprovação.**
+- **0.1.0 (26/11/2026):** Fase 0 entregue: `docs/05-estrutura.md`, `docs/06-lista-de-testes.md`, ADR-002 a 005.
+- **Fase 0 aprovada no chat (26/11).** Próximo: 0.2.0, quando o chat liberar o pedido no `HANDOFF.md`.
 - Roteiro de versões: `docs/04-versionamento.md`. Escopo e fora de escopo: `docs/02-escopo.md`.
 
 ## Pedidos de implementação → `HANDOFF.md`
@@ -34,6 +35,17 @@ com o que testar.
 - Testes de lógica: `node tests/logic_test.mjs` (ou o Node do VS Code:
   `ELECTRON_RUN_AS_NODE=1 "$LOCALAPPDATA/Programs/Microsoft VS Code/Code.exe" tests/logic_test.mjs`).
 - No console, `window.SINAL` expõe o app para inspecionar.
+
+## Os 4 pilares (o que o Raphael mais quer)
+
+1. **Fonte variável de verdade:** eixos lidos da `fvar`, um slider por eixo, todos automatizáveis.
+2. **Controles generativos como no Motor KV:** todo parâmetro numérico é um parâmetro vivo (valor, LFO, ruído,
+   sequência no BPM ou pista), semente + Sortear com memória, um relógio só.
+3. **Dithering modular:** cadeia de estágios com registro; algoritmo ou módulo novo = arquivo novo.
+4. **Importar e exportar tudo:** mídia, fontes, módulos, máscaras, mapas, projeto e presets; PNG, SVG, vídeo, ZIP,
+   tubo.
+
+Detalhe no pedido #001 do `HANDOFF.md`. Na dúvida entre dois caminhos, escolha o que serve melhor a esses pilares.
 
 ## Decisões que não devem ser desfeitas sem conversa
 

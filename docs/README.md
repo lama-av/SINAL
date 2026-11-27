@@ -1,6 +1,6 @@
 # Documentação do SINAL
 
-Leia na ordem se estiver chegando agora. Cada arquivo começa pela conclusão. Estado atual: **0.0.0** (esqueleto).
+Leia na ordem se estiver chegando agora. Cada arquivo começa pela conclusão. Estado atual: **0.1.0** (Fase 0: estrutura aprovada em 26/11).
 
 | # | Documento | Resumo |
 | --- | --- | --- |
@@ -8,8 +8,8 @@ Leia na ordem se estiver chegando agora. Cada arquivo começa pela conclusão. E
 | 02 | [Escopo](02-escopo.md) | O que entra, diferenças entre os dois briefs, o que fica fora |
 | 03 | [Referências e licenças](03-referencias-e-licencas.md) | Algoritmos, formatos, fontes OFL candidatas |
 | 04 | [Versionamento](04-versionamento.md) | Regras de versão, git/GitHub, roteiro 0.1 → 1.0, perguntas em aberto |
-| 05 | Estrutura | _Fase 0 (pedido #001)_ |
-| 06 | Lista de testes | _Fase 0 (pedido #001)_ |
+| 05 | [Estrutura](05-estrutura.md) | Módulos, projeto JSON, render por quadro, relógio, vídeo/SVG, riscos, os 4 pilares, roteiro |
+| 06 | [Lista de testes](06-lista-de-testes.md) | Testes de lógica (Node), roteiro manual por versão, desempenho |
 
 ## Briefs originais
 
@@ -20,7 +20,11 @@ Leia na ordem se estiver chegando agora. Cada arquivo começa pela conclusão. E
 | ADR | Título | Status |
 | --- | --- | --- |
 | [000](adr/ADR-000-template.md) | Modelo para novos ADRs | — |
-| [001](adr/ADR-001-arquivo-unico.md) | Um arquivo HTML montado a partir de módulos | Proposto |
+| [001](adr/ADR-001-arquivo-unico.md) | Um arquivo HTML montado a partir de módulos | Aceito |
+| [002](adr/ADR-002-parametro-vivo.md) | Parâmetro vivo | Aceito |
+| [003](adr/ADR-003-registro-de-estagios.md) | Registro de estágios (dithering modular) | Aceito |
+| [004](adr/ADR-004-fonte-variavel.md) | Leitura de fonte variável (fvar, contornos, WOFF2) | Aceito |
+| [005](adr/ADR-005-render.md) | Render em canvas 2D (WebGL só se a medição pedir) | Aceito (revisitar na 0.4) |
 
 ## Documento de cada versão (.docx)
 

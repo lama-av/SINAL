@@ -31,20 +31,21 @@ bloco marcado ⏸. A Fase 0 do brief é a 0.1.0; a Fase 1 vai da 0.2 à 0.6; a F
 | Versão | Nome | Entra (seções do brief) | Portão para seguir |
 | --- | --- | --- | --- |
 | **0.0.0** | Esqueleto | Pastas, regras, versionamento | — |
-| **0.1.0** ⏸ | Fase 0 — estrutura | Documento de arquitetura (a)–(g), ADRs, lista de testes. Sem interface. | Raphael aprova no chat |
-| **0.2.0** | Casca | Interface (§2): topo, 3 colunas, tema, seções recolhíveis, slider + número, mobile; demo inicial; imagem e vídeo (§3); grade e ajustes (§4); modo Limiar; módulo quadrado; PNG | Abre por `file://` com demo; arrastar imagem funciona |
-| **0.3.0** | Dithering | Todos os modos (§5), serpentina, **Sinal 0–100**, determinismo; webcam | Sinal 100→0 desfaz a demo sem perder contorno |
-| **0.4.0** ⏸ | Módulos e tons | Módulos embutidos e upload (§6), tamanho/espaçamento/sobreposição, escala por tom, 2–16 níveis, arrastar na linha, fusão de áreas fortes, troca aleatória estável | Teste visual de cada módulo |
-| **0.5.0** | Texto e grade desenhada | Fonte variável com leitura de `fvar` e sliders por eixo; fonte embutida OFL (se der); editor de mapa de pixel (JSON/SVG); máscara de estrutura | Logo desenhado no mapa + fonte variável com eixos certos |
+| **0.1.0** ⏸ | Fase 0 — estrutura | Documento de arquitetura (a)–(i), ADRs 001–005, lista de testes. Sem interface. **Aprovada em 26/11.** | Raphael aprova no chat |
+| **0.2.0** | Casca | Núcleo: registro de estágios, parâmetros declarados, `resolve`, relógio (play/pausa), lista de desenho, esquema 1. Interface (§2): topo, 3 colunas, tema, seções recolhíveis, slider + número, mobile; demo inicial; imagem e vídeo (§3); grade e ajustes (§4); modo Limiar; módulo quadrado; PNG | Abre por `file://` com demo; arrastar imagem funciona |
+| **0.3.0** | Dithering | Todos os modos (§5), serpentina, **Sinal 0–100** com piso e prender contorno, determinismo; webcam | Sinal 100→0 desfaz a demo sem perder contorno |
+| **0.4.0** ⏸ | Módulos e tons | Módulos embutidos e upload (§6), tamanho/espaçamento/sobreposição, escala por tom, 2–16 níveis, arrastar na linha, fusão de áreas fortes, troca aleatória estável (tempo, tecla Q, botão "Trocar agora"); **parâmetro vivo: LFO e ruído; semente e Sortear** | Teste visual de cada módulo; LFO e Sortear |
+| **0.5.0** | Texto e grade desenhada | Fonte variável com motor de glifos próprio (`fvar`, `avar`, `gvar`) e sliders por eixo; WOFF2 recusada com mensagem; fonte embutida OFL (se der); editor de mapa de pixel (JSON/SVG); máscara de estrutura | Logo desenhado no mapa + fonte variável com eixos certos |
 | **0.6.0** ⏸ | Tinta, SVG e projeto | Tela/Papel, fósforos, Uma tinta, mesclagens, fundos, prévia de tubo (§7); SVG em uma cor; desfazer/refazer; autosave; projeto JSON (§11) | **Fim da Fase 1.** SVG abre no Illustrator/Inkscape em uma cor |
-| **0.7.0** | Movimento | Relógio único, timeline, pistas de automação, animação de pixel, transições Liga / Desliga / Troca de canal (§8) | Transição do logo gravada na tela |
-| **0.8.0** ⏸ | Tubo | Janela limpa 640×480 / 720×480, área segura, BroadcastChannel (§9) | Imagem numa TV real via HDMI→AV |
-| **0.9.0** | Saída e beta | Vídeo (codec testado, áudio), sequência PNG em ZIP com progresso e cancelar, PNG 4096 (§10), desempenho, correções | Lista de testes do §15 passa |
+| **0.7.0** | Movimento | Timeline, pistas (`ramp`, `track`), sequência no BPM, animação de pixel, transições Liga / Desliga / Troca de canal (§8), `mod` por luminância, feedback de vídeo | Transição do logo gravada na tela |
+| **0.8.0** ⏸ | Tubo | Janela limpa 640×480 / 720×480, área segura, janela aberta e desenhada pelo editor (§9) | Imagem numa TV real via HDMI→AV |
+| **0.9.0** | Saída e beta | Vídeo com `MediaRecorder` (codec testado, áudio), `mod` por áudio, sequência PNG em ZIP com progresso e cancelar (caminho exato), PNG 4096 (§10), desempenho, correções | Lista de testes do §15 passa |
 | **1.0.0** | Lançamento | README final, créditos e licenças, lista do que foi testado | — |
+| **1.1.0** | Depois da 1.0 | Vídeo fora do tempo real (WebCodecs + empacotador próprio) | — |
 
 ## Perguntas em aberto
 
 - [ ] Fonte variável OFL embutida (Sixtyfour? Doto?) — tamanho do arquivo e aviso de licença. Decide na 0.5.
-- [ ] Render em canvas 2D ou WebGL? Decide na Fase 0 (grade 400×400 = 160 mil módulos por quadro).
-- [ ] BroadcastChannel funciona entre janelas abertas por `file://` no Chrome? Medir na Fase 0.
+- [x] Render em canvas 2D ou WebGL? Canvas 2D; WebGL só se o teste D3 pedir (ADR-005).
+- [x] BroadcastChannel por `file://`? Não usar: o editor abre e desenha na janela do tubo (doc 05, seção f).
 - [ ] Nome definitivo (SINAL é provisório) e licença do projeto.

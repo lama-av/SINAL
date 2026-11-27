@@ -1,6 +1,6 @@
 # ADR-001: um arquivo HTML montado a partir de módulos
 
-**Status:** Proposto (revisar na Fase 0)
+**Status:** Aceito (revisado na Fase 0, 2026-11-26)
 **Data:** 2026-11-26
 **Decide:** Raphael Magalhães
 
@@ -49,7 +49,21 @@ então o caminho do Grão (módulos ES + Live Server) não serve aqui.
 - **Fica mais difícil:** esquecer de montar → teste confere que `index.html` tem a mesma `VERSION` de `config.js`.
 - **A revisitar:** se o montador começar a crescer (minificar, etc.), reconsiderar.
 
+## Revisão na Fase 0 (26/11/2026)
+
+A Fase 0 confirmou a opção B. Nada nos 4 pilares pede ES modules ou build:
+
+- **Ordem dos scripts** (fixa no `dev.html`): `config → util → core → font → render (registro antes dos estágios) →
+  sources → io → tube → app → ui → main`. Detalhe em `docs/05-estrutura.md`, seção a.
+- **Padrão de cada arquivo:** `(function (S) { … S.nome = {…}; })(window.SINAL = window.SINAL || {});`. Arquivos que
+  só registram estágios chamam `S.registry.add(...)` e não exportam nada.
+- **Testes no Node** carregam os arquivos de lógica com `vm` e um `window` falso, sem precisar de ES modules.
+- **Fonte embutida (OFL), se houver:** fica em `assets/` e o montador a embute em base64. O `dev.html` usa o mesmo
+  arquivo por um `<script>` gerado (`assets/fonte-embutida.js`), porque `fetch` não funciona por `file://`.
+- **Protótipos de medição** ficam em `tests/prototipos/` e não entram no app.
+
 ## Próximos passos
 
-- [ ] Fase 0: confirmar a ordem dos scripts e o padrão `window.SINAL.<modulo>`.
-- [ ] Teste que compara `VERSION` de `src/config.js` com a do `index.html`.
+- [x] Fase 0: confirmar a ordem dos scripts e o padrão `window.SINAL.<modulo>`.
+- [ ] 0.2: teste L1, que compara `VERSION` de `src/config.js` com a do `index.html`.
+- [ ] 0.2: teste L2, que procura referências de rede, `eval` e `new Function` em `src/` e no `index.html`.

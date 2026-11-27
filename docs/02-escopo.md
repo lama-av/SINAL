@@ -3,6 +3,15 @@
 **O escopo é o do brief `docs/brief/prompt-sinal.txt`. O outro brief (`prompt-base-dithering.txt`) é referência de
 recursos; quando os dois discordam, vale o do SINAL.** Nada fora desta lista entra sem pedido do Raphael.
 
+## Os 4 pilares (prioridade do Raphael, 26/11)
+
+| Pilar | O que significa | Inspiração |
+| --- | --- | --- |
+| Fonte variável | `fvar` lido de verdade, slider por eixo (inclusive eixos próprios), eixos animáveis | brief §3 |
+| Controles generativos | Parâmetro vivo: valor, LFO, ruído, sequência no BPM, pista; semente + Sortear com memória; feedback de vídeo (a decidir); exportação fora do tempo real | Motor KV (modelo do Hydra) |
+| Dithering modular | Cadeia de estágios com registro; parâmetros declarados geram interface, JSON e automação | Motor KV, brief §5–6 |
+| Importar/exportar | Mídia, fontes, módulos, máscaras, mapas, projeto, presets → PNG, SVG, vídeo, ZIP, tubo | brief §10–11 |
+
 ## Dentro (resumo por seção do brief)
 
 | § | Bloco | Essencial |
@@ -28,10 +37,11 @@ recursos; quando os dois discordam, vale o do SINAL.** Nada fora desta lista ent
 | Linhas de texto | 8 | 6 |
 | Tons iniciais | 6 | 2 (aceso/apagado), até 16 |
 | Mesclagens | 9 | 5 (normal, multiplicar, tela, sobrepor, diferença), só com Uma tinta desligada |
-| Trocar caractere por imagem | Sim | Não previsto (o módulo glifo cobre parte) → perguntar ao Raphael |
-| Troca aleatória pela tecla Q | Sim | Não citado → candidato para a 0.4 |
+| Trocar caractere por imagem | Sim | **Fora** (decidido 26/11: o módulo glifo e o módulo por nível cobrem isso) |
+| Troca aleatória pela tecla Q | Sim | **Entra na 0.4**, com botão "Trocar agora" para o celular (decidido 26/11) |
+| Fontes WOFF2 | Sim | **Recusadas com mensagem**; TTF, OTF e WOFF são lidas (decidido 26/11) |
 
 ## Fora (esta versão)
 
 Paletas completas, camadas múltiplas, exportar fontes (OTF/WOFF), uniões "líquidas" entre pixels, física,
-colaboração online, qualquer recurso de IA.
+colaboração online, qualquer recurso de IA. Vídeo fora do tempo real (WebCodecs) fica para a 1.1.
