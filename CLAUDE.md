@@ -73,6 +73,10 @@ Detalhe no pedido #001 do `HANDOFF.md`. Na dúvida entre dois caminhos, escolha 
 - Um módulo por responsabilidade; o render não conhece a interface; a interface não conhece o render.
 - Decisão de arquitetura nova → novo ADR em `docs/adr/` (copie `ADR-000-template.md`).
 - Toda mudança visível → linha no `CHANGELOG.md` e atualização do `INSTRUCOES.txt`.
+- **Textos:** `docs/07-textos-da-interface.md` (voz, vocabulário, rótulos, mensagens). **Visual:**
+  `docs/08-direcao-visual.md` (tokens, tipografia, layout, faixa do Sinal). **Publicar:**
+  `docs/09-checklist-de-publicacao.md` (lista inteira a cada versão, inclusive como voltar atrás). **Comportamento:**
+  `docs/10-design-de-interacao.md` (cada gesto, estados, desfazer no lugar de confirmar, qualidade durante o arraste).
 - **Versão:** `MAIOR.MENOR.CORREÇÃO` (ver `docs/04-versionamento.md`). `VERSION` fica em `src/config.js` e aparece
   na barra de status.
 - **Documentação de todas as versões:** a cada versão, `python tools/gerar_docx.py X.Y.Z` gera

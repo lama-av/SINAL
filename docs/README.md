@@ -10,6 +10,10 @@ Leia na ordem se estiver chegando agora. Cada arquivo começa pela conclusão. E
 | 04 | [Versionamento](04-versionamento.md) | Regras de versão, git/GitHub, roteiro 0.1 → 1.0, perguntas em aberto |
 | 05 | [Estrutura](05-estrutura.md) | Módulos, projeto JSON, render por quadro, relógio, vídeo/SVG, riscos, os 4 pilares, roteiro |
 | 06 | [Lista de testes](06-lista-de-testes.md) | Testes de lógica (Node), roteiro manual por versão, desempenho |
+| 07 | [Textos da interface](07-textos-da-interface.md) | Voz, vocabulário, rótulos de cada região, mensagens, atalhos |
+| 08 | [Direção visual](08-direcao-visual.md) | Cor, tipografia, grade, layout, faixa do Sinal, estados, piso de qualidade |
+| 09 | [Checklist de publicação](09-checklist-de-publicacao.md) | Antes, durante e depois de publicar no GitHub Pages; quando e como voltar atrás |
+| 10 | [Design de interação](10-design-de-interacao.md) | Postura, arco da sessão, microinterações, máquinas de estado, desfazer no lugar de confirmar, tempo de resposta |
 
 ## Briefs originais
 

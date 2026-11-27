@@ -5,6 +5,23 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado
+- `docs/07-textos-da-interface.md`: voz, vocabulário, rótulos de todas as regiões, mensagens de referência e atalhos.
+- `docs/08-direcao-visual.md`: tokens de cor e tipografia, grade de 4 px, layout desktop/tablet/mobile e a faixa do
+  Sinal desenhada com o dithering atual.
+- `docs/09-checklist-de-publicacao.md`: lista para cada versão (antes, teste manual, publicar, depois) e como voltar
+  atrás.
+- `docs/10-design-de-interacao.md`: postura, arco da sessão, 11 microinterações, máquinas de estado (fonte,
+  reprodução, gravação, ZIP), desfazer no lugar de confirmar, metas de tempo de resposta, teclado e toque.
+- Doc 07 alinhado ao 10: confirmações viraram avisos com Desfazer; "Sorteio anterior/seguinte"; atalhos M e Shift+R.
+- `HANDOFF.md` e `CLAUDE.md` apontam para os quatro documentos.
+- Base do código: `dev.html`, `src/config.js` (versão 0.2.0), utilitários (`prng`, `ease`, `noise`, `lru`), testes L1–L4 e verificação automática no navegador (#002).
+
+### Mudado
+- **Produção liberada:** pedidos #002–#017 (0.2.0 → 0.4.0) no `HANDOFF.md`, com parada no #017.
+- Desfazer/refazer sobe da 0.6 para a 0.2 (doc 10 troca confirmações por Desfazer). L25 e M21 valem desde a 0.2.
+- Decididas as duas perguntas do doc 10: roda do mouse só com foco; abrir projeto pode ser desfeito.
+
 ## [0.1.0] — 2026-11-26
 
 Fase 0: documento de estrutura (pedido #001). Sem código de interface. **Aprovada no chat em 26/11.**

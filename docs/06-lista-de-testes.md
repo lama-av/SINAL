@@ -35,7 +35,7 @@ em toda versão; Firefox em toda versão a partir da 0.3; Safari a cada ⏸.
 | L22 | Sanitizador SVG | remove `<script>`, `on*=`, `javascript:`, `href` externo, `<foreignObject>`, `<!ENTITY`; recusa > 20 mil nós | 0.2 |
 | L23 | Projeto JSON | válido abre; tipo errado recusa sem mudar o atual; `schema` maior recusa com mensagem; > 2 MB recusa | 0.6 |
 | L24 | SVG exportado | Uma tinta → um `fill` só; um `<path>` por nível; sem prévia de tubo; `<desc>` com versão | 0.6 |
-| L25 | Desfazer | gesto contínuo = 1 passo; limite de 100; refazer some depois de nova ação | 0.6 |
+| L25 | Desfazer | gesto contínuo = 1 passo; limite de 100; refazer some depois de nova ação | 0.2 |
 | L26 | Relógio em passo fixo | `t = n/fps` exato, sem acúmulo de erro em 10 000 quadros | 0.7 |
 | L27 | Pistas | `ramp` nos modos once/loop/pingpong; `track` com 3 chaves e easing; `seq` no BPM | 0.7 |
 | L27b | Feedback determinístico | exportar 60 quadros 2× desde o quadro 0 com a mesma semente → quadros idênticos | 0.7 |
@@ -70,7 +70,7 @@ requisições na aba Rede).
 | M18 | SVG | abrir no Illustrator ou Inkscape: uma cor, vetorial; aviso aparece com módulo raster | 0.6 |
 | M19 | Projeto | salvar, recarregar a página, abrir: tudo igual; abrir JSON inválido: nada muda e aparece o motivo | 0.6 |
 | M20 | Autosave bloqueado | Chrome com cookies bloqueados para `file://`: app funciona e avisa | 0.6 |
-| M21 | Desfazer | Ctrl/Cmd+Z e Shift+Ctrl/Cmd+Z; arrastar slider = 1 passo; pintar no mapa = 1 passo | 0.6 |
+| M21 | Desfazer | Ctrl/Cmd+Z e Shift+Ctrl/Cmd+Z; arrastar slider = 1 passo; pintar no mapa = 1 passo | 0.2 |
 | M22 | Automação de eixo | pista no `wght` (ou eixo próprio) anima; arrastar a timeline mostra o valor certo | 0.7 |
 | M23 | Transições | Liga, Desliga (encolhe até ponto no centro), Troca de canal (0,4 s) | 0.7 |
 | M23b | Feedback e `mod` | feedback com zoom/giro/decaimento; `mod` por luminância num parâmetro; `mod` por áudio (0.9) | 0.7 |

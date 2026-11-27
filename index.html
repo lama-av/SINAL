@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SINAL</title>
+<!-- Montado por tools/montar.py. Não edite: edite src/ e dev.html. -->
+</head>
+<body>
+<!-- Scripts na ordem do doc 05 §a: config → util → core → render → sources → io → app → ui → main -->
+<script>
+// --- src/config.js ---
+// config.js — versão e limites globais do SINAL. Lido por todos os outros módulos.
+(function (S) {
+  'use strict';
+  S.config = Object.freeze({
+    VERSION: '0.2.0',
+    MAX_COLS: 400,
+    MAX_ROWS: 400,
+    MIN_LEVELS: 2,
+    MAX_LEVELS: 16,
+    DENSE_CELLS: 200 * 200,          // acima disso, aviso de grade densa (uma vez por projeto)
+    EXPORT_SIZES: [1080, 2160, 3840],
+    EXPORT_MIN: 256,
+    EXPORT_MAX: 4096,
+    HISTORY_LIMIT: 100,
+    SPRITE_CACHE_ITEMS: 256,
+    SPRITE_CACHE_BYTES: 64 * 1024 * 1024,
+    IMAGE_MAX_BYTES: 50 * 1024 * 1024,
+    IMAGE_MAX_SIDE: 16384,
+    SVG_MAX_BYTES: 2 * 1024 * 1024,
+    SVG_MAX_NODES: 20000,
+    FONT_MAX_BYTES: 20 * 1024 * 1024,
+    SLOW_FRAME_MS: 50,               // acima disso, meia grade enquanto o gesto dura (doc 10 §6)
+    NOTICE_MS: 6000
+  });
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/util/prng.js ---
+// util/prng.js — aleatório sempre semeado (decisão 8). Nada no SINAL usa Math.random.
+// sfc32 (domínio público, Chris Doty-Humphrey) para sequências; hash inteiro para valores por célula.
+(function (S) {
+  'use strict';
+
+  // Mistura de 32 bits (finalizador do tipo "lowbias32", domínio público).
+  function mix(h) {
+    h ^= h >>> 16; h = Math.imul(h, 0x7feb352d);
+    h ^= h >>> 15; h = Math.imul(h, 0x846ca68b);
+    h ^= h >>> 16;
+    return h >>> 0;
+  }
+
+  // hash(a, b, c, d) → inteiro 0…2³²−1, estável. Ex.: hash(semente, i, j, período).
+  function hash(a, b, c, d) {
+    let h = mix((a | 0) ^ 0x9e3779b9);
+    h = mix(h ^ (((b | 0) + 0x85ebca6b) | 0));
+    h = mix(h ^ (((c | 0) + 0xc2b2ae35) | 0));
+    h = mix(h ^ (((d | 0) + 0x27d4eb2f) | 0));
+    return h;
+  }
+
+  function hash01(a, b, c, d) { return hash(a, b, c, d) / 4294967296; }
+
+  // Hash de texto (para transformar um caminho como "signal.value" num número).
+  function hashString(s) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return h >>> 0;
+  }
+
+  // Gerador sfc32: create(semente).next() → 0 ≤ x < 1.
+  function create(seed) {
+    let a = 0x9e3779b9, b = 0x243f6a88, c = 0xb7e15162, d = (seed >>> 0) ^ 0xdeadbeef;
+    function next32() {
+      a >>>= 0; b >>>= 0; c >>>= 0; d >>>= 0;
+      let t = (a + b) | 0;
+      a = b ^ (b >>> 9);
+      b = (c + (c << 3)) | 0;
+      c = (c << 21) | (c >>> 11);
+      d = (d + 1) | 0;
+      t = (t + d) | 0;
+      c = (c + t) | 0;
+      return t >>> 0;
+    }
+    for (let i = 0; i < 12; i++) next32();   // aquece o estado
+    return {
+      next: () => next32() / 4294967296,
+      int: (n) => Math.floor((next32() / 4294967296) * n),
+      range: (lo, hi) => lo + (next32() / 4294967296) * (hi - lo)
+    };
+  }
+
+  S.prng = { mix, hash, hash01, hashString, create };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/util/ease.js ---
+// util/ease.js — curvas de 0 a 1. Rótulos (doc 07): Linear · Suave · Cúbica · Elástica.
+(function (S) {
+  'use strict';
+  const fns = {
+    linear: (t) => t,
+    smooth: (t) => t * t * (3 - 2 * t),
+    cubicIn: (t) => t * t * t,
+    cubicOut: (t) => 1 - Math.pow(1 - t, 3),
+    cubicInOut: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+    elastic: (t) => {
+      if (t === 0 || t === 1) return t;
+      return Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * (2 * Math.PI / 3)) + 1;
+    }
+  };
+  function get(name) { return fns[name] || fns.linear; }
+  function apply(name, t) { return get(name)(t < 0 ? 0 : t > 1 ? 1 : t); }
+  S.ease = { fns, get, apply, names: Object.keys(fns) };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/util/noise.js ---
+// util/noise.js — ruído suave semeado (value noise). Função pura de (semente, x): sem estado, determinístico.
+(function (S) {
+  'use strict';
+  const { hash01 } = S.prng;
+
+  function fade(t) { return t * t * t * (t * (t * 6 - 15) + 10); }   // curva de Perlin (quíntica)
+
+  // noise1(semente, x) → 0…1, contínuo em x. `smooth` 0 = interpolação linear, 1 = quíntica.
+  function noise1(seed, x, smooth) {
+    const i = Math.floor(x), f = x - i;
+    const a = hash01(seed, i, 7), b = hash01(seed, i + 1, 7);
+    const s = smooth === undefined ? 1 : smooth;
+    const w = f * (1 - s) + fade(f) * s;
+    return a + (b - a) * w;
+  }
+
+  function noise2(seed, x, y) {
+    const ix = Math.floor(x), iy = Math.floor(y);
+    const fx = fade(x - ix), fy = fade(y - iy);
+    const a = hash01(seed, ix, iy, 11), b = hash01(seed, ix + 1, iy, 11);
+    const c = hash01(seed, ix, iy + 1, 11), d = hash01(seed, ix + 1, iy + 1, 11);
+    const top = a + (b - a) * fx, bot = c + (d - c) * fx;
+    return top + (bot - top) * fy;
+  }
+
+  S.noise = { noise1, noise2 };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/util/lru.js ---
+// util/lru.js — cache com limite de itens e de bytes; descarta o usado há mais tempo.
+(function (S) {
+  'use strict';
+  function create(maxItems, maxBytes) {
+    const map = new Map();   // Map mantém a ordem de inserção: o primeiro é o mais antigo
+    let bytes = 0;
+    function evict() {
+      while (map.size > maxItems || bytes > maxBytes) {
+        const k = map.keys().next().value;
+        if (k === undefined) break;
+        bytes -= map.get(k).bytes;
+        map.delete(k);
+      }
+    }
+    return {
+      get(k) {
+        const e = map.get(k);
+        if (!e) return undefined;
+        map.delete(k); map.set(k, e);   // vira o mais recente
+        return e.value;
+      },
+      set(k, value, size) {
+        const old = map.get(k);
+        if (old) { bytes -= old.bytes; map.delete(k); }
+        const e = { value, bytes: size || 0 };
+        map.set(k, e); bytes += e.bytes;
+        evict();
+      },
+      has: (k) => map.has(k),
+      clear() { map.clear(); bytes = 0; },
+      get size() { return map.size; },
+      get bytes() { return bytes; }
+    };
+  }
+  S.lru = { create };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+</body>
+</html>

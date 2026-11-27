@@ -14,7 +14,8 @@ Ponte entre as duas conversas:
    **Pronto quando**; rode os testes; adicione uma linha no `CHANGELOG.md`; marque **Feito** e preencha
    **Resposta do VS Code** (o que mudou, arquivos, o que ficou de fora, **o que testar**).
 4. Nunca apague pedidos feitos. Quando **Feitos** ficar longo, mova para `docs/handoff-arquivo.md`.
-5. Ao fechar uma versão: `VERSION` em `src/config.js`, `CHANGELOG.md`, `INSTRUCOES.txt`, tag git `vX.Y.Z` e
+5. **Ao fechar uma versão, siga o `docs/09-checklist-de-publicacao.md` inteiro** e cole a lista marcada na
+   resposta do pedido. Resumo: `VERSION` em `src/config.js`, `CHANGELOG.md`, `INSTRUCOES.txt`, tag git `vX.Y.Z` e
    `python tools/gerar_docx.py X.Y.Z`.
 6. **Pausas:** no fim de cada versão marcada com ⏸ no roteiro, pare e espere o chat liberar a próxima.
 
@@ -39,20 +40,25 @@ Ponte entre as duas conversas:
 
 ## Fila
 
-> **Estado (26/11):** 0.1.0 fechada (Fase 0 aprovada). Próximo: **0.2.0**, quando o chat escrever o pedido. Nada de
-> código antes disso. **Os 4 pilares** (fonte variável, controles generativos estilo Motor KV,
-> dithering modular, importar/exportar) estão no #001 e valem para todos os pedidos seguintes.
+> **Estado (26/11, noite): PRODUÇÃO LIBERADA.** 0.1.0 publicada. Faça os pedidos **#002 a #017** em ordem
+> (0.2 → 0.3 → 0.4) e **pare no #017**. Regras da produção logo abaixo do #001.
+
+> **Textos e visual (26/11):** a partir da 0.2, todo texto de interface segue o `docs/07-textos-da-interface.md`
+> (fonte dos `label` do registro) e todo visual segue o `docs/08-direcao-visual.md` (preto e branco puros, mono,
+> cantos retos, faixa do Sinal desenhada com o dithering atual). Todo comportamento segue o
+> `docs/10-design-de-interacao.md` (microinterações, máquinas de estado, desfazer no lugar de confirmar). Rótulo
+> novo → acrescentar no doc 07.
 
 ### Roteiro (resumo; detalhes em `docs/04-versionamento.md`)
 
 | Versão | Nome | Situação |
 | --- | --- | --- |
 | 0.1.0 | Fase 0 — documento de estrutura | **Feita** (#001) ⏸ |
-| 0.2.0 | Casca: núcleo (registro, parâmetros, relógio), interface, demo, grade, imagem, Limiar, PNG | Roteiro |
-| 0.3.0 | Dithering completo e Sinal | Roteiro |
-| 0.4.0 | Módulos e tons; LFO, ruído, Sortear, tecla Q | Roteiro ⏸ |
+| 0.2.0 | Casca: núcleo (registro, parâmetros, relógio, **desfazer**), interface, demo, grade, imagem, Limiar, PNG | **A fazer** (#002–#008) |
+| 0.3.0 | Dithering completo, Sinal e faixa do Sinal, webcam | **A fazer** (#009–#012) |
+| 0.4.0 | Módulos e tons; LFO, ruído, Sortear, tecla Q | **A fazer** (#013–#017) ⏸ |
 | 0.5.0 | Texto variável (fvar), mapa de pixel, máscara | Roteiro |
-| 0.6.0 | Tinta e fundo, SVG, projeto JSON, desfazer | Roteiro ⏸ (fim da Fase 1) |
+| 0.6.0 | Tinta e fundo, SVG, projeto JSON, autosave, predefinições | Roteiro ⏸ (fim da Fase 1) |
 | 0.7.0 | Timeline, pistas, animação de pixel, transições, feedback, `mod` por luminância | Roteiro |
 | 0.8.0 | Saída para o tubo | Roteiro ⏸ |
 | 0.9.0 | Vídeo (MediaRecorder, áudio, `mod` por áudio) e ZIP; beta | Roteiro |
@@ -170,6 +176,271 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
     `docs/02-escopo.md`, `docs/04-versionamento.md`, `docs/README.md`, `CHANGELOG.md`, `CLAUDE.md`, `INSTRUCOES.txt`.
   - **O que testar:** nada no navegador. Conferir no GitHub a tag `v0.1.0` e o
     `docs/versoes/Sinal_Documentacao_v0.1.0.docx`.
+---
+
+## Produção: 0.2.0 → 0.4.0 (liberada pelo chat em 26/11)
+
+> **Execute de #002 a #017 em ordem, sem parar entre as versões 0.2 e 0.3, e PARE no #017 (fim da 0.4, ⏸).**
+> Regras para toda a produção:
+> - Antes de cada pedido, releia a seção citada dos docs 05, 07, 08 e 10. Texto de interface = doc 07; visual = doc 08;
+>   comportamento = doc 10. Se um deles não cobrir o caso, decida pelo mais simples e anote em "Dúvidas" (sem parar).
+> - Um commit por pedido (`#004 pipeline e Limiar`). `tests/logic_test.mjs` passando antes de cada commit.
+> - Toda entrada de registro tem `label` em português igual ao doc 07; rótulo novo → acrescente no doc 07.
+> - `dev.html` e `index.html` (montado) testados por `file://`. Console sem erro; aba Rede vazia.
+> - Ao fechar cada versão: `docs/09-checklist-de-publicacao.md` inteiro, colado na resposta do pedido de fechamento.
+> - Medidas de desempenho (D1–D3) vão com números na resposta, não só "passou".
+>
+> **Decisões do chat (26/11) para as perguntas do doc 10:** (1) a roda do mouse muda um slider **só com o controle em
+> foco**; (2) **abrir projeto pode ser desfeito** (o histórico guarda o JSON anterior). **Mudança no roteiro:**
+> desfazer/refazer (`core/history.js`) sobe da 0.6 para a **0.2**, porque o doc 10 troca confirmações por "Desfazer"
+> desde o começo. A 0.6 fica com autosave, projeto JSON e predefinições.
+
+### 0.2.0 — Casca
+
+### #002 — Base: dev.html, montador, utilitários e teste
+- **Status:** Feito · **Prioridade:** P1 · **Versão alvo:** 0.2.0
+- **Origem:** doc 05 §a, ADR-001
+- **O que fazer:**
+  - `dev.html` carregando `src/` em scripts clássicos na ordem de dependência do doc 05 §a; marcador `<!-- DEV -->`.
+  - `src/config.js` com `VERSION = '0.2.0'` e os limites globais; `util/prng.js`, `util/ease.js`, `util/noise.js`,
+    `util/lru.js`.
+  - `tools/montar.py` funcionando de ponta a ponta → `index.html` (ajuste o script se precisar).
+  - `tests/logic_test.mjs`: carrega os arquivos sem 🖥 com `vm` e `window` falso; testes L1, L2, L3, L4.
+- **Não fazer:** nenhuma interface ainda.
+- **Pronto quando:**
+  - [x] `dev.html` abre por `file://` sem erro (página em branco é aceitável neste pedido)
+  - [x] `python tools/montar.py` gera `index.html` e L1/L2 passam sobre ele
+  - [x] L3 e L4 passam
+- **Arquivos prováveis:** `dev.html`, `src/config.js`, `src/util/*`, `tools/montar.py`, `tests/logic_test.mjs`
+- **Resposta do VS Code:**
+  - **O que mudou:** `dev.html` carrega `src/` em scripts clássicos, na ordem do doc 05 §a. `src/config.js` tem
+    `VERSION = '0.2.0'` e os limites globais. Utilitários: `util/prng.js` (sfc32 + hash por célula), `util/ease.js`,
+    `util/noise.js` (ruído suave semeado), `util/lru.js`. `tools/montar.py` gera o `index.html` sem ajustes.
+    `tests/logic_test.mjs` carrega os arquivos sem tela num `vm` e roda L1–L4; testes dos próximos pedidos ficam em
+    `tests/logic/*.mjs`.
+  - **Extra:** `tests/navegador/verificar.py` abre a página no Edge sem janela e lista erros do console, exceções e
+    **qualquer requisição de rede**, pelo protocolo de depuração (cliente próprio, sem dependências). Usado antes de
+    cada commit daqui em diante.
+  - **L2:** aceita só os nomes de espaço XML do SVG (`www.w3.org/2000/svg` e `/1999/xlink`), que não carregam nada.
+  - **O que testar:** nada visível ainda (página em branco). `python tools/montar.py` e
+    `node tests/logic_test.mjs` → 4 passaram.
+
+### #003 — Núcleo: registro, parâmetros, relógio, resolve, projeto, histórico
+- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.2.0
+- **Origem:** doc 05 §a, §b, §d; ADR-002, ADR-003
+- **O que fazer:**
+  - `core/registry.js` e `core/params.js` (tipos `num`, `int`, `bool`, `enum`, `color`, `text`, `file`).
+  - `core/live.js` com a forma completa do parâmetro vivo no JSON, mas avaliando só **número fixo** nesta versão
+    (LFO e ruído entram no #016). Validador já aceita e rejeita os formatos do doc 05.
+  - `core/clock.js`: tempo real, play/pausa, reiniciar, velocidade; passo fixo já implementado (usado no #007).
+  - `core/resolve.js`: estado do quadro congelado; nunca grava no projeto.
+  - `core/project.js`: projeto padrão do esquema 1 e validação (salvar/abrir arquivo fica para a 0.6).
+  - `core/history.js`: desfazer/refazer, 100 passos, gesto contínuo agrupado (`begin/commit`), atalhos Ctrl/Cmd+Z e
+    Shift+Ctrl/Cmd+Z.
+  - `app.js`: `dispatch({tipo, caminho, valor})`, `getState()`, loop `requestAnimationFrame`.
+- **Pronto quando:**
+  - [ ] L5, L6, L7 e L25 passam
+  - [ ] `SINAL.app` no console mostra projeto, relógio e histórico
+- **Arquivos prováveis:** `src/core/*`, `src/app.js`, `tests/logic_test.mjs`
+- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+
+### #004 — Pipeline, demo e Limiar
+- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.2.0
+- **Origem:** doc 05 §c; brief §4–5
+- **O que fazer:**
+  - `render/sample.js` (canvas pequeno reutilizado), `render/adjust.js` (brilho, contraste, gama, viés, inverter),
+    `render/dither/threshold.js` (Limiar), `render/modules/square.js`, `render/layout.js` (regular, hexagonal,
+    dispersão por `hash(semente,i,j)`), `render/drawlist.js`, `render/canvas2d.js`, `render/pipeline.js` com a
+    tabela de cache do doc 05 §c.
+  - `sources/demo.js`: degradê + "PICO" (fonte do sistema por enquanto; a fonte embutida vem na 0.5), com movimento
+    leve para a demo nunca parecer parada.
+  - Modo de depuração `SINAL.app.debug = true` mostrando o custo dos passos 1–7 e 8.
+- **Pronto quando:**
+  - [ ] L8 passa; L9 na parte do Limiar (Sinal entra no #010)
+  - [ ] D1 ≥ 55 fps e D2 ≥ 24 fps (ou aviso de grade densa), com números na resposta
+  - [ ] Imagem parada sem movimento: nenhum estágio recalcula entre quadros (conferir no modo de depuração)
+- **Arquivos prováveis:** `src/render/*`, `src/sources/demo.js`
+- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+
+### #005 — Interface: casca, painéis gerados e tema
+- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.2.0
+- **Origem:** brief §2; docs 07, 08, 10
+- **O que fazer:**
+  - Topo fixo (doc 07 "Topo fixo"; logo `assets/logo-placeholder.svg`), três colunas, canvas que encaixa mantendo a
+    proporção, área reservada para a faixa do Sinal (vazia até o #010) e para a timeline (só Tocar/Pausar/Reiniciar
+    nesta versão).
+  - Seções recolhíveis geradas a partir das declarações do registro; ordem e nomes do doc 07. Abertas na primeira
+    vez: Fonte, Dithering, Exportar.
+  - Slider + campo numérico com o comportamento do doc 10 §3.2 (Shift = fino, Esc volta, clique duplo no rótulo =
+    padrão, roda do mouse só com foco).
+  - Tokens, tipografia, estados e foco do doc 08; tema escuro padrão, claro opcional, salvo com `try/catch`.
+  - Barra de status: dimensões, colunas×linhas, fps.
+  - Tablet com as abas "Entrada"/"Saída" e celular empilhado (doc 08 §4); `prefers-reduced-motion` (doc 08 §6).
+  - Região `aria-live` para avisos; avisos em bloco invertido (doc 08 §1).
+- **Não fazer:** cor própria na interface; caixas, sombras, cantos arredondados; maiúsculas corridas.
+- **Pronto quando:**
+  - [ ] M5 e M6 passam
+  - [ ] Tab percorre tudo na ordem do doc 10 §7, com foco visível
+  - [ ] Nenhum `innerHTML` com texto do usuário (busca no código)
+- **Arquivos prováveis:** `src/ui/*`, `styles.css` (ou CSS em `dev.html`), `src/main.js`
+- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+
+### #006 — Abrir imagem e vídeo, arrastar e soltar, grade
+- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.2.0
+- **Origem:** brief §3–4; doc 05 pilar 4; doc 10 §3.4
+- **O que fazer:**
+  - `io/files.js` (tipo pelo conteúdo, limites do doc 05, object URLs revogados quando saem do histórico),
+    `io/svg-sanitize.js`, `sources/image.js`, `sources/video.js` (loop, preso ao relógio).
+  - Arrastar em qualquer ponto do canvas, botão "Abrir arquivo" e Ctrl+V de imagem; borda tracejada e frase do doc
+    07 durante o arraste; "Abrindo nome…" depois de 300 ms.
+  - Proporção passa para a original da mídia, com a lista de proporções do doc 07 para trocar.
+  - Grade: colunas e linhas automáticas ou manuais até 400×400; regular/hexagonal; dispersão; aviso de grade densa
+    uma vez por projeto.
+  - Trocar de fonte é uma ação de desfazer.
+- **Pronto quando:**
+  - [ ] L22 passa
+  - [ ] M2, M3 e M4 passam; arquivo de tipo errado mostra a mensagem do doc 07 e nada muda
+- **Arquivos prováveis:** `src/io/files.js`, `src/io/svg-sanitize.js`, `src/sources/image.js`, `src/sources/video.js`
+- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+
+### #007 — Exportar PNG
+- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.2.0
+- **Origem:** brief §10; doc 10 §3.9
+- **O que fazer:** `io/png-export.js` renderizando no tamanho final (1080, 2160, 3840, próprio até 4096 no lado
+  maior), pela mesma lista de desenho da prévia. Ctrl+E repete o último formato e tamanho. Barra e Cancelar depois
+  de 1 s. Aviso final com o tamanho exato (doc 07).
+- **Pronto quando:**
+  - [ ] M7 passa; D5 < 3 s (número na resposta)
+  - [ ] PNG 4096 nítido, não ampliado (conferir zoom 100% num editor de imagem)
+- **Arquivos prováveis:** `src/io/png-export.js`, `src/ui/*`
+- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+
+### #008 — Fechar a 0.2.0
+- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.2.0
+- **O que fazer:** checklist do doc 09 inteiro (M1 e M28 incluídos), `INSTRUCOES.txt` com o que já dá para fazer,
+  CHANGELOG, tag `v0.2.0`, docx, publicação no GitHub Pages. **Não pare:** siga para o #009.
+- **Pronto quando:**
+  - [ ] Checklist colado e marcado nesta resposta
+  - [ ] `https://lama-av.github.io/Sinal/` mostra a 0.2.0
+- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+
+### 0.3.0 — Dithering e Sinal
+
+### #009 — Todos os métodos de dithering
+- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.3.0
+- **Origem:** brief §5; doc 05 pilar 3; doc 03 (fontes dos algoritmos)
+- **O que fazer:** `render/dither/ordered.js` (Bayer 2×2, 4×4, 8×8; ruído azul void-and-cluster gerado na carga com
+  semente fixa), `render/dither/diffusion.js` (um núcleo + kernels Floyd–Steinberg, Atkinson, JJN, Stucki, Sierra;
+  serpentina), `render/dither/halftone.js` (Meio-tom: tom vira escala). Cada um é uma entrada de registro com
+  grupo e rótulo do doc 07.
+- **Pronto quando:**
+  - [ ] L10, L11, L12 passam
+  - [ ] M8 passa (Chrome e Firefox)
+- **Arquivos prováveis:** `src/render/dither/*`
+- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+
+### #010 — Sinal e a faixa do Sinal
+- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.3.0
+- **Origem:** decisão do chat nº 1 (doc 05, "Decisões do chat"); doc 08 §5; doc 10 §3.1
+- **O que fazer:**
+  - `render/signal.js`: `tom' = tom × (piso + (1 − piso) × Sinal/100)`; Piso 0–1 (padrão 0,5); Prender contorno
+    (padrão ligado); Borda 1–3 células.
+  - Faixa do Sinal entre o canvas e a timeline: rampa 0–100 desenhada com o método de dithering e o módulo atuais,
+    na tinta atual (uma célula = 4 px), pela mesma lista de desenho; número grande à direita; clique, arraste,
+    setas (±1, Shift ±10), Home/End; um arraste = uma ação de desfazer.
+  - Qualidade durante o arraste (doc 10 §6): se o quadro passar de 50 ms, meia grade enquanto segura.
+- **Pronto quando:**
+  - [ ] L9 completo passa
+  - [ ] M9 passa: silhueta de 100 a 0 sem perder o contorno, sem engasgar
+  - [ ] Trocar Limiar → Atkinson → Bayer muda a faixa na hora
+- **Arquivos prováveis:** `src/render/signal.js`, `src/ui/*`
+- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+
+### #011 — Webcam e microfone
+- **Status:** A fazer · **Prioridade:** P2 · **Versão alvo:** 0.3.0
+- **Origem:** brief §3; doc 10 §4 (máquina "Fonte")
+- **O que fazer:** `sources/camera.js` com `getUserMedia`; microfone opcional (só guardado para a gravação da 0.9);
+  parar todas as faixas ao trocar de fonte e no `pagehide`; recusa de permissão → mensagem do doc 07 e a fonte
+  anterior continua.
+- **Pronto quando:**
+  - [ ] M10 passa (a luz da câmera apaga ao trocar de fonte e ao fechar a aba)
+- **Arquivos prováveis:** `src/sources/camera.js`
+- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+
+### #012 — Fechar a 0.3.0
+- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.3.0
+- **O que fazer:** checklist do doc 09, Firefox incluído; CHANGELOG, INSTRUCOES, tag `v0.3.0`, docx, publicação.
+  **Não pare:** siga para o #013.
+- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+
+### 0.4.0 — Módulos, tons e controles vivos ⏸
+
+### #013 — Módulos
+- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.4.0
+- **Origem:** brief §6; doc 05 pilar 3
+- **O que fazer:**
+  - `render/modules/`: quadrado, ponto, tríade RGB (três barras vermelha, verde e azul), varredura, cruz, glifo
+    (caractere escolhido; nesta versão desenhado com a fonte do sistema, migra para o motor próprio na 0.5) e
+    próprio (SVG sanitizado, PNG, WebP; mantém a proporção).
+  - Tamanho, espaçamento, sobreposição (geral, horizontal, vertical), escala mínima e máxima pelo tom.
+  - Cache de sprites (LRU 256 itens / 64 MB). A geometria de cada módulo serve para canvas e para o SVG da 0.6.
+- **Pronto quando:**
+  - [ ] M11 passa
+  - [ ] D3 medido em 400×400 com ponto e tríade; número na resposta e recomendação para o ADR-005 (WebGL sim/não)
+- **Arquivos prováveis:** `src/render/modules/*`, `src/util/lru.js`
+- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+
+### #014 — Níveis de tom
+- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.4.0
+- **Origem:** brief §6; doc 10 §3.4
+- **O que fazer:** 2 níveis por padrão, até 16; cada nível com módulo e cor próprios ou herdando a tinta; "Cor
+  original" para módulos próprios; arrastar arquivo direto na linha do nível; remover módulo; restaurar níveis
+  padrão sem confirmação, com aviso "Níveis padrão restaurados · Desfazer".
+- **Pronto quando:**
+  - [ ] L13 passa
+  - [ ] M12 passa
+- **Arquivos prováveis:** `src/ui/*`, `src/core/project.js`
+- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+
+### #015 — Fusão de áreas fortes e troca aleatória estável
+- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.4.0
+- **Origem:** brief §6; decisão do chat nº 6; doc 10 §3.6
+- **O que fazer:** `render/post.js`: fusão em blocos 2×2, 3×3, 4×4 acima de um limite; troca aleatória com
+  Quantidade, Alcance, Espera; modo por tempo ou manual (tecla Q e botão "Trocar agora · n"). Estável entre trocas.
+- **Pronto quando:**
+  - [ ] L14 e L15 passam
+  - [ ] M13b passa (inclusive o botão no celular)
+- **Arquivos prováveis:** `src/render/post.js`
+- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+
+### #016 — Controles vivos: LFO, ruído, semente e Sortear
+- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.4.0
+- **Origem:** pilar 2; ADR-002; doc 10 §3.3 e §3.5
+- **O que fazer:**
+  - `core/live.js` avalia LFO (seno, triângulo, serra, quadrada; centro, amplitude, frequência, fase, suavização) e
+    ruído suave semeado. Uma fonte por parâmetro.
+  - Menu do parâmetro (doc 10 §3.3): clique no rótulo ou **M**; painel preso ao controle, sem diálogo, vale na
+    hora; "~" no rótulo e trilho na cor da tinta quando em movimento. Mexer no controle em movimento grava o centro.
+  - Semente global; `core/mutate.js`: Sortear (**R**) só nos parâmetros `rand: true` dentro de `randMin/randMax`;
+    galeria de 50 sorteios com "Sorteio anterior/seguinte" (**Shift+R**); cadeado por controle; cada sorteio também
+    entra no desfazer.
+- **Pronto quando:**
+  - [ ] L16 e L17 passam
+  - [ ] M13 passa: LFO no Sinal anima a faixa e o canvas; Sortear 3× e voltar 3× restaura exatamente
+- **Arquivos prováveis:** `src/core/live.js`, `src/core/mutate.js`, `src/ui/*`
+- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+
+### #017 — Fechar a 0.4.0 e PARAR
+- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.4.0
+- **O que fazer:**
+  - Checklist do doc 09; M27 no Safari se houver um Mac por perto (senão, anotar que ficou de fora).
+  - `docs/relatorio-v0.4.md`: o que entrou de 0.2 a 0.4, números de D1–D3, recomendação do ADR-005, dúvidas
+    anotadas, e a **lista do que o Raphael deve testar**, na ordem de uso (abrir → arrastar imagem → dithering →
+    Sinal → módulos → LFO → Sortear → exportar).
+  - CHANGELOG, INSTRUCOES, tag `v0.4.0`, docx, publicação.
+  - **PARAR.** A 0.5 só começa quando o chat marcar "0.5 liberada" no topo da fila.
+- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+
 
 ## Dúvidas do VS Code
 
