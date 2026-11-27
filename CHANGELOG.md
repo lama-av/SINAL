@@ -5,11 +5,19 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+## [0.4.0] — 2026-11-27
+
+Módulos, tons e controles vivos: 7 módulos, 2–16 níveis, fusão e troca aleatória, LFO e ruído em qualquer controle, Semente e Sortear.
+
 ### Adicionado
 - Módulos Ponto, Tríade RGB, Varredura, Cruz, Glifo e Próprio (SVG/PNG/WebP); Tamanho, Espaçamento, Sobreposição e Escala pelo tom; caminho rápido por padrão para módulos de tamanho igual (#013).
 - Níveis de tom de 2 a 16, cor própria ou a tinta, Cor original, Remover módulo, arrastar arquivo na linha do nível, Restaurar níveis padrão com Desfazer (#014).
 - Fundir áreas fortes (blocos 2×2, 3×3, 4×4) e Troca aleatória estável por tempo ou manual, com a tecla Q e o botão Trocar agora (#015).
 - Controles vivos: LFO e Ruído em qualquer controle pelo menu do parâmetro (clique no rótulo ou M); Semente, Sortear (R) com galeria de 50, Sorteio anterior/seguinte (Shift+R) e cadeado por controle (#016).
+
+### Mudado
+- Fechamento da 0.4.0 com o checklist do doc 09 e o relatório da produção (`docs/relatorio-v0.4.md`) (#017).
+- Verificador do navegador encerra o Edge com todos os processos filhos (antes, sobravam instâncias abertas).
 
 ## [0.3.0] — 2026-11-27
 

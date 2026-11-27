@@ -1,6 +1,6 @@
 # Documentação do SINAL
 
-Leia na ordem se estiver chegando agora. Cada arquivo começa pela conclusão. Estado atual: **0.3.0** (dithering completo e Sinal).
+Leia na ordem se estiver chegando agora. Cada arquivo começa pela conclusão. Estado atual: **0.4.0** (módulos, tons e controles vivos; pausa para teste).
 
 | # | Documento | Resumo |
 | --- | --- | --- |
@@ -14,6 +14,10 @@ Leia na ordem se estiver chegando agora. Cada arquivo começa pela conclusão. E
 | 08 | [Direção visual](08-direcao-visual.md) | Cor, tipografia, grade, layout, faixa do Sinal, estados, piso de qualidade |
 | 09 | [Checklist de publicação](09-checklist-de-publicacao.md) | Antes, durante e depois de publicar no GitHub Pages; quando e como voltar atrás |
 | 10 | [Design de interação](10-design-de-interacao.md) | Postura, arco da sessão, microinterações, máquinas de estado, desfazer no lugar de confirmar, tempo de resposta |
+
+## Relatórios
+
+[relatorio-v0.4.md](relatorio-v0.4.md) — produção 0.2 → 0.4: o que entrou, desempenho, dúvidas e o que testar.
 
 ## Briefs originais
 

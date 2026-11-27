@@ -40,8 +40,8 @@ Ponte entre as duas conversas:
 
 ## Fila
 
-> **Estado (26/11, noite): PRODUÇÃO LIBERADA.** 0.1.0 publicada. Faça os pedidos **#002 a #017** em ordem
-> (0.2 → 0.3 → 0.4) e **pare no #017**. Regras da produção logo abaixo do #001.
+> **Estado (27/11): 0.4.0 publicada, PAUSA ⏸.** Pedidos #002–#017 feitos. Relatório: `docs/relatorio-v0.4.md`.
+> A 0.5 só começa quando o chat marcar "0.5 liberada" aqui.
 
 > **Textos e visual (26/11):** a partir da 0.2, todo texto de interface segue o `docs/07-textos-da-interface.md`
 > (fonte dos `label` do registro) e todo visual segue o `docs/08-direcao-visual.md` (preto e branco puros, mono,
@@ -56,7 +56,7 @@ Ponte entre as duas conversas:
 | 0.1.0 | Fase 0 — documento de estrutura | **Feita** (#001) ⏸ |
 | 0.2.0 | Casca: núcleo (registro, parâmetros, relógio, **desfazer**), interface, demo, grade, imagem, Limiar, PNG | **Feita** (#002–#008) |
 | 0.3.0 | Dithering completo, Sinal e faixa do Sinal, webcam | **Feita** (#009–#012) |
-| 0.4.0 | Módulos e tons; LFO, ruído, Sortear, tecla Q | **A fazer** (#013–#017) ⏸ |
+| 0.4.0 | Módulos e tons; LFO, ruído, Sortear, tecla Q | **Feita** (#013–#017) ⏸ — esperando teste |
 | 0.5.0 | Texto variável (fvar), mapa de pixel, máscara | Roteiro |
 | 0.6.0 | Tinta e fundo, SVG, projeto JSON, autosave, predefinições | Roteiro ⏸ (fim da Fase 1) |
 | 0.7.0 | Timeline, pistas, animação de pixel, transições, feedback, `mod` por luminância | Roteiro |
@@ -664,7 +664,7 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
     Onda; Sortear 3 vezes e Sorteio anterior 3 vezes (volta igual); travar um controle e sortear.
 
 ### #017 — Fechar a 0.4.0 e PARAR
-- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.4.0
+- **Status:** Feito · **Prioridade:** P1 · **Versão alvo:** 0.4.0
 - **O que fazer:**
   - Checklist do doc 09; M27 no Safari se houver um Mac por perto (senão, anotar que ficou de fora).
   - `docs/relatorio-v0.4.md`: o que entrou de 0.2 a 0.4, números de D1–D3, recomendação do ADR-005, dúvidas
@@ -672,7 +672,37 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
     Sinal → módulos → LFO → Sortear → exportar).
   - CHANGELOG, INSTRUCOES, tag `v0.4.0`, docx, publicação.
   - **PARAR.** A 0.5 só começa quando o chat marcar "0.5 liberada" no topo da fila.
-- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+- **Resposta do VS Code:**
+  - **Checklist: SINAL v0.4.0** · 27/11/2026 · publicado pelo Claude do VS Code
+    - Antes de publicar
+      - [x] #013–#016 Feito, com resposta
+      - [x] Dúvidas abertas não bloqueiam a 0.4 (Pages desligado; sem Firefox/Safari aqui; ver lista)
+      - [x] `VERSION` = 0.4.0 em `src/config.js`
+      - [x] `CHANGELOG.md` com `[0.4.0] — 2026-11-27` e `[Não lançado]` vazio
+      - [x] `INSTRUCOES.txt` com módulos, níveis, troca aleatória, LFO e Sortear
+      - [x] Textos novos no doc 07 (seção "Rótulos acrescentados na produção")
+      - [x] Visual conferido com o doc 08 (capturas de cada pedido)
+      - [x] `python tools/montar.py` depois da última mudança (203 KB)
+      - [x] `tests/logic_test.mjs`: 30 passaram (L1 incluído)
+      - [x] Busca por referências externas no `index.html`: nada além dos nomes de espaço do SVG
+      - [x] Projeto da versão anterior: não se aplica (sem projeto salvo antes da 0.6)
+    - Teste manual (no `index.html`, Edge sem janela)
+      - [x] `file://`: demo anda, console sem erro, rede vazia (inclusive durante o teste de desempenho)
+      - [x] Arrastar imagem, vídeo, SVG com script e arquivo de tipo errado (`tests/navegador/abrir-arquivos.js`)
+      - [x] Recursos da versão: M11, M12, M13, M13b (respostas #013–#016)
+      - [x] PNG 4096 (76 ms)
+      - [x] Tema claro/escuro; 375 px sem rolagem horizontal; Tab e Espaço
+      - [ ] Firefox: não há Firefox nesta máquina. **M27 Safari: ficou de fora (sem Mac por perto)**
+    - Publicar
+      - [x] commit `#017 fecha a v0.4.0`, tag `v0.4.0`, push com as tags
+      - [x] `python tools/gerar_docx.py 0.4.0` (inclui o `relatorio-v0.4.md`), commit e push
+      - [ ] GitHub Pages: continua desligado (Dúvida #008)
+    - Depois de publicar
+      - [ ] Conferir `https://lama-av.github.io/SINAL/`: depende do Pages
+      - [x] Resposta preenchida e roteiro marcado
+  - **Relatório:** `docs/relatorio-v0.4.md`: o que entrou de 0.2 a 0.4, D1–D3 e D5 com números, recomendação do
+    ADR-005 (WebGL ainda não), dúvidas e a lista do que testar na ordem de uso.
+  - **PAREI aqui.** A 0.5 só começa quando o chat marcar "0.5 liberada" no topo da fila.
 
 
 ## Dúvidas do VS Code
@@ -690,6 +720,9 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
 - **#013 (27/11) — Tríade RGB em uma tinta.** Sem o controle Uma tinta (seção Tinta e fundo, 0.6), tudo sai na
   tinta única (decisão 6), inclusive a Tríade (três barras da mesma cor). As cores vermelha/verde/azul já estão na
   geometria e aparecem quando Uma tinta puder ser desligada.
+- **#017 (27/11) — demo com o Sinal oscilando.** O doc 10 §2 diz que a demo abre com o Sinal "oscilando devagar". Os
+  pedidos não pediram isso explicitamente, então o projeto padrão segue com o Sinal fixo em 100 (dá para ligar o LFO
+  no rótulo). Se quiser de fábrica, é um valor no projeto padrão.
 - **#006 (26/11) — fonte e projeto antes da hora.** Soltar uma fonte ou um JSON no canvas mostra "Fontes chegam na
   versão 0.5…" / "Abrir projeto chega na versão 0.6…" (rótulos novos no doc 07). Decidi pelo mais simples.
 

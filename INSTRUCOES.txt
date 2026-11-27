@@ -1,5 +1,5 @@
 SINAL — instruções de uso
-Versão 0.3.0 · 27/11/2026
+Versão 0.4.0 · 27/11/2026
 
 COMO ABRIR
 - Dê duplo clique no index.html (abre no Chrome ou no Edge; não precisa de internet).
@@ -22,6 +22,19 @@ O QUE JÁ DÁ PARA FAZER
 - Exportar PNG no lado maior de 1080, 2160, 3840 ou um tamanho próprio até 4096 px. Ctrl+E repete.
 - Desfazer e refazer tudo: Ctrl+Z e Shift+Ctrl+Z (no Mac, Cmd). Arrastar um controle conta como um passo só.
 
+- Módulos e tons (coluna da direita): cada nível de tom tem seu módulo — Quadrado, Ponto, Tríade RGB, Varredura,
+  Cruz, Glifo (escolha o caractere) ou Próprio (abra ou arraste um SVG, PNG ou WebP direto na linha do nível).
+  Níveis: de 2 a 16. Cada nível pode ter cor própria ou usar a tinta ("Tinta"). Restaurar níveis padrão tem Desfazer.
+  Tamanho, Espaçamento, Sobreposição (Horizontal, Vertical), Escala mínima e máxima (o tom muda o tamanho).
+  Fundir áreas fortes: junta áreas claras em blocos 2×2, 3×3 ou 4×4.
+  Troca aleatória (3 níveis ou mais): troca módulos de níveis vizinhos. Por tempo (a cada Espera) ou Manual:
+  aperte Q ou o botão "Trocar agora". Nada pisca entre as trocas.
+- Movimento em qualquer controle: clique no nome do controle (ou foco nele + M) e escolha LFO ou Ruído.
+  O controle passa a andar sozinho ("~" antes do nome). Mexer nele muda o centro do movimento. Fixo volta ao normal.
+- Movimento (coluna da direita): Semente; Sortear (R) varia os controles dentro de faixas seguras;
+  Sorteio anterior (Shift+R) e seguinte passeiam pelos últimos 50 sorteios. O cadeado ao lado de um controle
+  impede que ele seja sorteado.
+
 CONTROLES
 - Arraste o slider ou digite no campo (vírgula ou ponto). Enter confirma, Esc volta ao valor de antes.
 - Shift enquanto arrasta: ajuste fino. Setas, Home, End, PageUp e PageDown também funcionam.
@@ -31,7 +44,7 @@ CONTROLES
 
 LIMITES CONHECIDOS
 - Grades acima de 200×200 avisam que a prévia pode ficar lenta. A exportação não muda.
-- Módulos e níveis de tom na 0.4; texto em fonte variável e mapa de pixel na 0.5;
+- Texto em fonte variável e mapa de pixel na 0.5;
   salvar e abrir projeto na 0.6.
 - Suas imagens e vídeos ficam só no navegador. Nada é enviado para lugar nenhum.
 

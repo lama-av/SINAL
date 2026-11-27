@@ -2,7 +2,7 @@
 (function (S) {
   'use strict';
   S.config = Object.freeze({
-    VERSION: '0.3.0',
+    VERSION: '0.4.0',
     MAX_COLS: 400,
     MAX_ROWS: 400,
     MIN_LEVELS: 2,
