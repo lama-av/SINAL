@@ -1,0 +1,10 @@
+SINAL — instruções de uso
+Versão 0.0.0 · 26/11/2026
+
+Ainda não há app. Esta versão é só o esqueleto do projeto.
+
+Quando existir (a partir da 0.2.0):
+- Abra o arquivo index.html no Chrome (duplo clique funciona; não precisa de internet).
+- Ou use a versão publicada: https://lama-av.github.io/Sinal/
+
+Este arquivo é atualizado a cada mudança visível, com versão e data no topo.

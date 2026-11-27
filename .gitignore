@@ -1,0 +1,22 @@
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editores
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+
+# Dependências e builds (caso entrem no futuro)
+node_modules/
+dist/
+
+# Python
+__pycache__/
+
+# Exportações e testes locais
+exports/
+*.log
+tests/saida/

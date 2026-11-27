@@ -1,0 +1,96 @@
+Prompt — SINAL: ferramenta de dithering e tipografia variável da PICO
+
+Nome de trabalho: SINAL (troque à vontade). Cole o texto abaixo da linha num agente de código (Claude Code, por exemplo). Recomendação: rode primeiro só a Fase 0 (estrutura). Revise. Depois peça a Fase 1.
+
+Construa uma ferramenta web chamada SINAL, do estúdio PICO: um gerador de dithering para imagem, vídeo, webcam, texto em fonte variável e mapas de pixel, em que cada célula da grade é trocada por um módulo gráfico escolhido pelo tom. Ela produz textura de marca, transições de logo e peças para tela e para impressão em uma cor.
+
+0. Contexto da marca (decide o comportamento da ferramenta)
+A identidade da PICO tem dois fundos: Tela (preto, a cor é luz de fósforo, pode usar o espectro todo) e Papel (branco quente, preto e no máximo um fluorescente).
+O logo é uma silhueta sólida desenhada num grid de pixel. Ele não é feito de dithering; ele se desfaz em dithering no movimento e nas peças grandes. A ferramenta precisa fazer isso: o controle Sinal vai de 100 (forma sólida) até 0 (forma desfeita em pontos), sem perder o contorno.
+O pixel é trocável: quadrado, ponto, tríade RGB de tubo, linha de varredura, caractere de uma fonte ou um gráfico do usuário. O mapa de quais células estão acesas é o desenho; o módulo é livre.
+Regra "passou pelo tubo": a ferramenta deve ter uma saída limpa para mandar a imagem a TVs de tubo reais (via conversor HDMI→AV) e filmar.
+Tudo precisa poder sair em uma tinta só (para serigrafia, risografia e carimbo).
+1. Entrega
+Um único arquivo HTML com todo o CSS e JavaScript. Funciona aberto localmente (file://) e em hospedagem estática. Sem build, servidor, CDN, analytics, chaves de API ou login.
+Sem dependências externas. Se alguma for indispensável, embuta uma versão de licença permissiva com versão e aviso de licença completos.
+Nenhuma chamada de rede durante o uso. Mídias e fontes do usuário ficam no navegador (object URLs, revogados quando não servem mais). Pare câmera e microfone ao trocar de fonte ou fechar a página.
+Implementação original. Não copie código, shaders, presets, nomes ou visual de Dither Boy, Ditherfy ou qualquer produto existente. Use algoritmos públicos e documentados.
+2. Interface
+Minimalista, preto e branco, tema escuro (padrão) e claro, botão acessível, preferência guardada em localStorage (com try/catch).
+Texto de interface em fonte monoespaçada do sistema. Rótulos curtos em português.
+Topo fixo: nome + logo SVG simples (um quadrado de 5×5 células, placeholder), desfazer/refazer, salvar/abrir projeto, tema, status (dimensões, colunas×linhas, fps aproximado).
+Esquerda: Fonte (entrada), Grade, Imagem, Dithering.
+Centro: canvas grande que se ajusta à área mantendo a proporção; abaixo, a timeline de automação.
+Direita: Módulos e tons, Tinta e fundo, Animação, Exportar.
+Seções recolhíveis. Todo slider tem campo numérico ao lado. Mobile: tudo empilhado, sem rolagem horizontal da página.
+Arrastar e soltar arquivos no canvas.
+Abre com uma demo funcionando (degradê + texto "PICO" na fonte embutida), nunca vazia.
+3. Fontes de entrada
+Imagem (PNG, JPEG, WebP, SVG) e vídeo (em loop).
+Webcam (com microfone opcional para gravação).
+Texto em fonte variável: até 6 linhas; upload de TTF, OTF, WOFF ou WOFF2. Leia a tabela fvar da fonte e crie um slider para cada eixo encontrado (wght, wdth, slnt e eixos próprios como BLED, SCAN, ROND, CASL, MONO, ELSH). Tamanho, entrelinha, espaçamento, ajuste e centralização automáticos. Se for possível embutir legalmente uma fonte variável OFL como padrão (ex.: Sixtyfour ou Doto), embuta com o aviso da licença; se não, use uma fonte do sistema e peça upload.
+Mapa de pixel (editor): grade de 3–64 colunas × 3–64 linhas; clicar alterna a célula, arrastar pinta, botão direito apaga; espelhar, deslocar, limpar, inverter; importar e exportar o mapa como JSON e como SVG. É assim que o usuário desenha o logo em grade.
+Máscara de estrutura (opcional): um SVG que limita onde os módulos aparecem, com a opção "recortar na borda" ligada ou desligada. A máscara nunca é desenhada por cima.
+
+Depois de um upload, use a proporção original da mídia, com opção de trocar.
+
+4. Grade e imagem
+Proporções: original, 1:1, 4:5, 4:3 e 3:4, 16:9 e 9:16, A paisagem e A retrato, e 4:3 SD (640×480) para saída em TV.
+Colunas e linhas automáticas ou manuais, até 400×400 (avise que grades densas pesam).
+Grade regular ou hexagonal; dispersão aleatória ajustável.
+Brilho, contraste, gama, viés de limiar, inverter.
+Amostre a fonte na resolução da grade (canvas pequeno reutilizado), nunca na resolução cheia por célula.
+5. Dithering
+Modos: Limiar, Ordenado (Bayer 2×2, 4×4, 8×8 e blue noise gerado no carregamento), Difusão de erro (Floyd–Steinberg, Atkinson, Jarvis-Judice-Ninke, Stucki, Sierra) e Meio-tom (o tom define a escala do módulo, sem binarizar).
+Serpentina ligável na difusão.
+Sinal (0–100): multiplica o tom antes do dithering; em 100 com o modo Limiar, a forma fica sólida. É o controle principal das transições do logo.
+Resultado determinístico: a mesma entrada e os mesmos controles geram a mesma imagem.
+6. Módulos e tons
+Módulos embutidos: quadrado, ponto, tríade RGB (três barras vermelha, verde e azul, como máscara de tubo), linha de varredura, cruz e glifo (um caractere escolhido, desenhado com a fonte carregada).
+Upload de módulo próprio (SVG, PNG, WebP), mantendo a proporção.
+Tamanho do módulo, espaçamento, sobreposição (horizontal e vertical), escala mínima e máxima pelo tom.
+Níveis de tom: comece com 2 (aceso/apagado) e permita até 16. Cada nível pode ter seu módulo e sua cor, ou herdar a tinta única. Arrastar um arquivo direto na linha do nível.
+Fusão de áreas fortes: junta células vizinhas acima de um tom em blocos de 2×2, 3×3 ou 4×4.
+Troca aleatória estável: troca módulos de níveis próximos com quantidade, alcance e tempo de espera; nada pisca a cada quadro.
+7. Tinta e fundo
+Botão Tela / Papel que troca os padrões de fundo e tinta.
+Tela: fundo preto; predefinições de fósforo (verde P1, âmbar P3, branco P4, RGB). Papel: fundo branco quente; preto, rosa fluorescente e azul.
+Modo Uma tinta ligado por padrão: tudo sai numa cor só. Desligado: libera cores por nível e modos de mesclagem (normal, multiplicar, tela, sobrepor, diferença).
+Fundo: cor chapada, degradê com múltiplas paradas e ângulo, ou imagem (cobrindo o canvas).
+Prévia de tubo (só na tela, nunca exportada sem pedir): linhas de varredura, sangria horizontal e brilho. Rotule claramente como simulação.
+8. Animação e automação
+Um único relógio de animação. Play/pausa, reiniciar, arrastar a timeline.
+Pistas de automação: cada pista tem parâmetro, valor inicial, valor final, duração, atraso, easing (linear, suave, cúbico in/out, elástico) e modo (loop, vai-e-volta, uma vez). Várias pistas ao mesmo tempo. Velocidade geral e "restaurar valores".
+Parâmetros automatizáveis: todos os eixos da fonte variável, Sinal, colunas, tamanho do módulo, limiar, brilho, contraste, dispersão, escala min/max, troca aleatória e cores dos níveis.
+Animação de pixel: pulso entre tamanho pequeno e grande, onda que viaja pela grade com ângulo, rotação contínua ou com encaixe em ângulos.
+Predefinições de transição com nome: Liga (Sinal 0→100), Desliga (100→0, encolhendo até um ponto no centro), Troca de canal (eixos da fonte + Sinal oscilando por 0,4 s).
+9. Saída para o tubo
+Botão que abre uma janela/aba limpa em tela cheia, sem interface, só o canvas em 640×480 ou 720×480 (4:3), com guias de área segura que podem ser ocultadas.
+Atualiza ao vivo junto com o editor (BroadcastChannel ou equivalente local). Pensada para ser capturada por um conversor HDMI→AV e mandada às TVs.
+10. Exportar
+PNG do quadro atual a 1080, 2160, 3840 ou tamanho próprio até 4096 px no lado maior, renderizado na resolução final (não ampliado da prévia).
+SVG vetorial do quadro atual: cada módulo como forma; em modo Uma tinta, uma única cor, pronto para serigrafia, riso ou corte. Avise quando houver módulos de imagem raster no SVG.
+Vídeo com captureStream + MediaRecorder: 24, 30 ou 60 fps; MP4/H.264 quando o navegador realmente suportar, senão WebM. Teste o suporte antes. Nunca troque o formato em silêncio, nunca renomeie WebM como .mp4, nunca reduza a resolução escolhida. Se não der, explique e ofereça alternativas. Áudio da fonte ou do microfone quando houver.
+Sequência PNG em ZIP (ZIP sem compressão escrito no próprio código), com progresso e botão de cancelar.
+Prévia e exportação usam a mesma composição.
+11. Projeto, desfazer e segurança
+Desfazer/refazer com Ctrl/Cmd+Z e Shift+Ctrl/Cmd+Z; um gesto contínuo de slider ou de pintura conta como uma ação; histórico limitado.
+Autosave local e projeto em JSON (download/abertura) com versão de esquema, validação de todos os valores e limites de tamanho. Se a importação falhar, mantenha o projeto atual. Explique que o JSON guarda configurações e mapas de pixel, não as mídias enviadas.
+Se o armazenamento local estiver bloqueado, a ferramenta continua funcionando e avisa para baixar backup.
+Nunca insira texto do usuário como HTML. Sanitize SVGs importados: remova scripts, eventos e referências externas, e limite a complexidade.
+Sem eval nem execução dinâmica de código.
+12. Desempenho
+requestAnimationFrame; canvases de amostragem pequenos e reutilizados; cache dos módulos recoloridos com limite de tamanho; contador de fps aproximado; aviso para grades muito densas.
+13. Fora do escopo desta versão
+
+Paletas de cor completas, camadas múltiplas, exportação de fontes (OTF/WOFF), uniões "líquidas" entre pixels, física, colaboração online e qualquer recurso de IA.
+
+14. Fases
+Fase 0 — estrutura (entregue primeiro, sem código de interface): documento curto com (a) módulos do código e responsabilidades, (b) modelo de dados do projeto (esquema JSON versionado), (c) fluxo de renderização por quadro (fonte → amostragem → ajustes → dithering → módulos → composição → saída), (d) como o relógio de animação e as pistas alteram o estado, (e) estratégia de exportação de vídeo e de SVG, (f) riscos e limites do navegador, (g) lista de testes. Pare e espere aprovação.
+Fase 1 — núcleo: seções 2 a 7 e exportação PNG/SVG.
+Fase 2 — movimento: seção 8, saída para o tubo (9) e vídeo/ZIP (10).
+15. Verificação e entrega
+
+Teste: abertura por file:// e por servidor local; demo inicial; upload de imagem, vídeo e fonte variável (eixos detectados corretamente); webcam; editor de mapa de pixel; cada algoritmo de dithering; Sinal de 0 a 100 com a silhueta; cada módulo, inclusive glifo e upload; Uma tinta em Tela e Papel; automação de um eixo da fonte; janela de saída para o tubo; PNG a 4096 px; SVG em uma cor abrindo em editor vetorial; vídeo com contêiner, dimensões e quadros corretos; ZIP; desfazer/refazer; projeto JSON válido e inválido; layout em celular; console sem erros; nenhuma requisição de rede.
+
+Entregue o HTML, um README curto (uso, atalhos, limites conhecidos, créditos e licenças de terceiros, se houver) e a lista do que foi testado. Não declare o código livre de bugs nem o nome livre para registro de marca.
