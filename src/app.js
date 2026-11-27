@@ -135,6 +135,8 @@
       app._raf = requestAnimationFrame(app._loop);
       const t0 = performance.now();
       const t = app.clock.tick(now);
+      const cur = app.project.source.media && app.media.get(app.project.source.media);
+      if (cur && cur.sync) cur.sync(app.clock);
       const st = S.resolve.resolve(app.project, t);
       app.frameState = st;
       if (app.pipeline && app._canvas) {

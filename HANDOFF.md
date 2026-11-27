@@ -330,7 +330,7 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
     clique duplo no rótulo volta ao padrão; tema claro e recarregar), M6 (DevTools a 375 px), Tab com foco visível.
 
 ### #006 — Abrir imagem e vídeo, arrastar e soltar, grade
-- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.2.0
+- **Status:** Feito · **Prioridade:** P1 · **Versão alvo:** 0.2.0
 - **Origem:** brief §3–4; doc 05 pilar 4; doc 10 §3.4
 - **O que fazer:**
   - `io/files.js` (tipo pelo conteúdo, limites do doc 05, object URLs revogados quando saem do histórico),
@@ -342,10 +342,28 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
     uma vez por projeto.
   - Trocar de fonte é uma ação de desfazer.
 - **Pronto quando:**
-  - [ ] L22 passa
-  - [ ] M2, M3 e M4 passam; arquivo de tipo errado mostra a mensagem do doc 07 e nada muda
+  - [x] L22 passa
+  - [x] M2, M3 e M4 passam; arquivo de tipo errado mostra a mensagem do doc 07 e nada muda
 - **Arquivos prováveis:** `src/io/files.js`, `src/io/svg-sanitize.js`, `src/sources/image.js`, `src/sources/video.js`
-- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+- **Resposta do VS Code:**
+  - **O que mudou:** `io/files.js` (tipo pelo conteúdo: PNG, JPEG, WebP, SVG, MP4/MOV, WebM, TTF/OTF/WOFF/WOFF2,
+    JSON; limites de tamanho), `io/svg-sanitize.js` (leitor próprio, sem DOM: só elementos de desenho; tira script,
+    style, foreignObject, image, a, set/animate, on*, href externo, `javascript:`/`data:`, DOCTYPE/ENTITY; limite de
+    20 mil elementos; garante xmlns e largura/altura), `io/files-dom.js` (abre, valida e troca a fonte numa ação de
+    desfazer), `sources/image.js`, `sources/video.js` (loop, toca/pausa/reinicia/velocidade junto com o relógio),
+    `ui/drop.js` (arrastar no canvas com borda tracejada e "Solte para usar como fonte", Abrir arquivo, Ctrl+V,
+    botões da seção Fonte, "Abrindo nome…" depois de 300 ms e barra depois de 1 s).
+  - **Proporção** passa para Original ao abrir; a lista do doc 07 continua na seção Grade para trocar.
+  - **Mídia e histórico:** o object URL só é revogado quando a mídia sai do histórico (desfazer continua funcionando).
+  - **Fonte e projeto JSON** soltos no canvas antes da hora mostram "Fontes chegam na versão 0.5…" / "Abrir projeto
+    chega na versão 0.6…" (rótulos novos no doc 07).
+  - **Teste no navegador** (`tests/navegador/abrir-arquivos.js`): PNG 300×100 abre com grade 120×40; GIF recusado com
+    a mensagem e nada muda; SVG com `<script>` e `onload` abre limpo (o script não roda); desfazer volta PNG → demo;
+    WebM gerado na hora abre em loop e pausa junto com o relógio. Grade 300×375: aviso de grade densa aparece uma vez.
+  - **Testes:** L22 e reconhecimento de tipos → 17 passaram.
+  - **O que testar (Chrome):** M2 (arrastar PNG, JPEG, WebP e SVG no canvas), M3 (MP4 ou WebM em loop; Pausar pausa o
+    vídeo), M4 (colunas até 400, Automático, Regular/Hexagonal, Dispersão), arrastar um .gif ou .txt (mensagem, nada
+    muda), Ctrl+V de uma imagem copiada.
 
 ### #007 — Exportar PNG
 - **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.2.0

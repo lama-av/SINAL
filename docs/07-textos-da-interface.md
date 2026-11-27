@@ -208,3 +208,12 @@ Textos que a produção precisou e que não estavam acima. Mesmas regras de escr
 | Linhas com Automático ligado (dica) | Desligue Automático para escolher as linhas | #005 |
 | Aviso com botão de fechar | Fechar · leitor de tela: "Fechar aviso" | #005 |
 | Abas do tablet, leitor de tela | Painéis | #005 |
+| Fonte: botões desligados (dica) | Chega na versão 0.3 · Chega na versão 0.5 | #006 |
+| Status, abrindo arquivo (depois de 300 ms) | Abrindo gato.jpg… | #006 |
+| Erro: fonte antes da 0.5 | Fontes chegam na versão 0.5. Por enquanto, envie uma imagem ou um vídeo. | #006 |
+| Erro: projeto antes da 0.6 | Abrir projeto chega na versão 0.6. Por enquanto, envie uma imagem ou um vídeo. | #006 |
+| Erro: imagem pesada | A imagem passa de 50 MB. Reduza e abra de novo. | #006 |
+| Erro: SVG pesado | Este SVG passa de 2 MB. Simplifique e abra de novo. | #006 |
+| Erro: SVG que não abre | Este SVG não abriu. O arquivo pode estar incompleto. Exporte de novo e tente outra vez. | #006 |
+| Erro: imagem que não abre | Esta imagem não abriu. O arquivo pode estar corrompido. | #006 |
+| Erro: vídeo que não abre | Este vídeo não abriu neste navegador. Tente MP4 (H.264) ou WebM. | #006 |
