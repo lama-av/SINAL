@@ -8,12 +8,7 @@
   const P = S.params;
   let uid = 0;
 
-  function snap(d, v) {
-    const st = P.step(d);
-    let x = Math.round((v - d.min) / st) * st + d.min;
-    x = +x.toFixed(6);
-    return P.clamp(d, x);
-  }
+  const snap = P.snap;
   function blink(el) { el.classList.remove('pisca'); void el.offsetWidth; el.classList.add('pisca'); }
 
   // b = { decl, path, get(): valor do projeto, live(): valor do quadro, set(v, gesto), disabled(): motivo|null,
@@ -27,7 +22,9 @@
     const track = h('div.slider', { role: 'slider', tabindex: 0, 'aria-labelledby': id + 'l',
       'aria-valuemin': d.min, 'aria-valuemax': d.max }, [fill, knob]);
     const field = h('input.campo', { type: 'text', inputmode: 'decimal', 'aria-labelledby': id + 'l', spellcheck: 'false', autocomplete: 'off' });
-    const row = h('div.linha', { 'data-path': b.path }, [label, h('div.resto', null, [track, field])]);
+    const lock = b.lock ? h('button.trava', { type: 'button', 'aria-label': 'Travar ' + d.label + ' no Sortear', title: 'Travar no Sortear' }, [S.dom.icon('lock')]) : null;
+    if (lock) lock.addEventListener('click', () => b.lock.toggle());
+    const row = h('div.linha', { 'data-path': b.path }, [label, h('div.resto', null, [track, field].concat(lock ? [lock] : []))]);
     let dragging = false, startX = 0, startV = 0, editing = false, lastShown = null;
 
     const cur = () => { const v = b.get(); return typeof v === 'number' ? v : S.live.base(v); };
@@ -130,6 +127,7 @@
       const moving = S.live.isMotion(b.get());
       row.classList.toggle('vivo', moving);
       label.textContent = (moving ? '~ ' : '') + d.label;
+      if (lock) { const on = b.lock.get(); lock.setAttribute('aria-pressed', on ? 'true' : 'false'); row.classList.toggle('travado', on); }
     }
     return { el: row, update: () => show(false), focus: () => track.focus(), label };
   }

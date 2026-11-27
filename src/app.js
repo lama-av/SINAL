@@ -20,6 +20,7 @@
     _strip: null,
     _raf: 0,
     _denseWarned: false,
+    holds: new Set(),        // caminhos em movimento que a pessoa está segurando (param enquanto segura)
 
     init(opts) {
       opts = opts || {};
@@ -141,7 +142,7 @@
       const t = app.clock.tick(now);
       const cur = app.project.source.media && app.media.get(app.project.source.media);
       if (cur && cur.sync) cur.sync(app.clock);
-      const st = S.resolve.resolve(app.project, t);
+      const st = S.resolve.resolve(app.project, t, { holds: app.holds });
       app.frameState = st;
       if (app.pipeline && app._canvas) {
         const r = app.pipeline.render(st, app._canvas, {

@@ -127,7 +127,7 @@ select.lista {
 /* ---------- faixa do Sinal e timeline ---------- */
 .faixa { border-top: 1px solid var(--linha); display: flex; align-items: center; gap: 12px; padding: 0 12px; min-width: 0; }
 .faixa canvas { flex: 1 1 auto; height: 32px; min-width: 0; display: block; image-rendering: pixelated; cursor: ew-resize; touch-action: none; }
-.faixa .faixa-rotulo { font-weight: 700; }
+.faixa .faixa-rotulo { font-weight: 700; white-space: nowrap; }
 .faixa .faixa-valor { font-size: 32px; line-height: 32px; font-weight: 700; width: 3ch; text-align: right; }
 .faixa.vivo .faixa-rotulo::before { content: "~ "; color: var(--tinta); }
 .timeline { border-top: 1px solid var(--linha); display: flex; align-items: center; gap: 8px; padding: 6px 12px; min-height: 40px; flex-wrap: wrap; }
@@ -181,3 +181,14 @@ input.cor::-webkit-color-swatch-wrapper { padding: 2px; }
 input.cor::-webkit-color-swatch { border: 0; }
 .nivel.arrastando { outline: 2px dashed var(--texto); outline-offset: -2px; }
 .nivel.arrastando::after { content: attr(data-frase); position: absolute; right: 4px; top: 4px; background: var(--texto); color: var(--fundo); padding: 0 4px; }
+
+/* ---------- cadeado (aparece no hover/foco; fica visível se travado) e menu de movimento ---------- */
+.trava { width: 20px; height: 24px; padding: 0 2px; background: none; border: 0; cursor: pointer; color: var(--texto-2); visibility: hidden; flex: 0 0 auto; }
+.trava svg { width: 12px; height: 12px; display: block; }
+.linha:hover .trava, .linha:focus-within .trava, .linha.travado .trava { visibility: visible; }
+.linha.travado .trava { color: var(--texto); }
+@media (hover: none) { .trava { visibility: visible; } }
+.menu-vivo { position: fixed; z-index: 10; background: var(--fundo); border: 1px solid var(--texto); padding: 8px 12px; }
+.menu-vivo .segmentos { margin-bottom: 4px; }
+.menu-vivo .segmentos .btn { height: 24px; padding: 0 6px; }
+.rotulo[title] { cursor: pointer; }

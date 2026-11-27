@@ -36,6 +36,13 @@
     return x;
   }
 
+  // Arredonda ao passo da declaração e aplica os limites.
+  function snap(d, v) {
+    const st = step(d);
+    const x = +(Math.round((v - d.min) / st) * st + d.min).toFixed(6);
+    return clamp(d, x);
+  }
+
   // Coage um valor qualquer para a declaração. Devolve { value, changed }.
   // `changed` = o valor precisou ser corrigido (fora do limite, tipo errado → padrão).
   function coerce(d, v) {
@@ -116,5 +123,5 @@
     return parseFloat(s);
   }
 
-  S.params = { TYPES, checkDecl, step, clamp, coerce, get, setIn, deepFreeze, format, parse };
+  S.params = { TYPES, checkDecl, step, clamp, snap, coerce, get, setIn, deepFreeze, format, parse };
 })(window.SINAL = window.SINAL || {});

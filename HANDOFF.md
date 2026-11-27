@@ -629,7 +629,7 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
     numa imagem com áreas claras grandes.
 
 ### #016 — Controles vivos: LFO, ruído, semente e Sortear
-- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.4.0
+- **Status:** Feito · **Prioridade:** P1 · **Versão alvo:** 0.4.0
 - **Origem:** pilar 2; ADR-002; doc 10 §3.3 e §3.5
 - **O que fazer:**
   - `core/live.js` avalia LFO (seno, triângulo, serra, quadrada; centro, amplitude, frequência, fase, suavização) e
@@ -640,10 +640,28 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
     galeria de 50 sorteios com "Sorteio anterior/seguinte" (**Shift+R**); cadeado por controle; cada sorteio também
     entra no desfazer.
 - **Pronto quando:**
-  - [ ] L16 e L17 passam
-  - [ ] M13 passa: LFO no Sinal anima a faixa e o canvas; Sortear 3× e voltar 3× restaura exatamente
+  - [x] L16 e L17 passam
+  - [x] M13 passa: LFO no Sinal anima a faixa e o canvas; Sortear 3× e voltar 3× restaura exatamente
 - **Arquivos prováveis:** `src/core/live.js`, `src/core/mutate.js`, `src/ui/*`
-- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+- **Resposta do VS Code:**
+  - **O que mudou:** `core/live.js` avalia **LFO** (Seno · Triângulo · Serra · Quadrada; Centro, Amplitude,
+    Frequência, Fase, Suavização; unidade em segundos ou batidas) e **Ruído** suave semeado (semente global + caminho
+    do parâmetro); uma fonte por parâmetro; pista dentro de um campo do LFO já é avaliada. `ui/livemenu.js`: menu do
+    parâmetro ao clicar no rótulo de qualquer controle vivo (ou foco + **M**), painel preso ao controle, sem diálogo,
+    vale na hora; "~" no rótulo e trilho na cor da tinta; Rampa/Sequência/Pista aparecem desligadas ("Chega na versão
+    0.7"); trocar para Fixo guarda a última definição na sessão. Mexer no controle em movimento grava o centro;
+    segurar a faixa do Sinal pausa só ele enquanto segura. `core/mutate.js` + `ui/movement.js`: seção Movimento com
+    **Semente**, **Sortear (R)**, **Sorteio anterior (Shift+R)**, **Sorteio seguinte**, galeria de 50 que guarda
+    também "antes do primeiro sorteio"; cada sorteio também entra no desfazer; **cadeado** por controle (aparece no
+    hover; no toque fica sempre visível); "Sorteio 12" no status por 2 s.
+  - **Conferido no navegador:** LFO no Sinal pelo menu → valor anda (100 → 76 em 1,2 s), faixa com "~ Sinal"; segurar
+    a faixa → parado; Esc fecha o menu; R ×3 muda, Shift+R ×3 restaura exatamente e o LFO continua; Contraste travado
+    não muda em 3 sorteios; M abre o menu do controle com foco.
+  - **Testes:** L16 (4 formas de LFO em ¼ de período, batidas, limite, ruído repetível e semeado, pista num campo) e
+    L17 (só `rand`, dentro das faixas, sem travados, determinístico, voltar 3× restaura, centro em movimento) →
+    30 passaram.
+  - **O que testar (Chrome):** M13: clicar em "Sinal" na faixa → LFO → a faixa e o canvas andam; mudar Frequência e
+    Onda; Sortear 3 vezes e Sorteio anterior 3 vezes (volta igual); travar um controle e sortear.
 
 ### #017 — Fechar a 0.4.0 e PARAR
 - **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.4.0

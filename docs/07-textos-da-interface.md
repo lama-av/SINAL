@@ -231,3 +231,7 @@ Textos que a produção precisou e que não estavam acima. Mesmas regras de escr
 | Botão no modo Manual, com a contagem | Trocar agora (Q) · 7 | #015 |
 | Dica da troca aleatória desligada | Ligue Troca aleatória e use 3 níveis ou mais · Só com a troca Por tempo | #015 |
 | Dica do Limite desligado | Ligue Fundir áreas fortes | #015 |
+| Cadeado de cada controle sorteável (leitor de tela / dica) | Travar Contraste no Sortear · Travar no Sortear | #016 |
+| Menu de movimento: fontes da 0.7 desligadas (dica) | Chega na versão 0.7 | #016 |
+| Movimento, ajuda abaixo dos botões | Sorteia só os controles com cadeado aberto, dentro de faixas seguras. | #016 |
+| Status ao voltar até o começo da galeria | Antes do primeiro sorteio | #016 |

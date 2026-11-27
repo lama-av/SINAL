@@ -15,7 +15,16 @@
       live: () => (a.frameState ? P.get(a.frameState, path) : undefined),
       set: (v, gesture) => a.dispatch({ type: 'set', path, value: v, gesture, label: decl.label }),
       disabled: decl.disabledWhen ? () => (decl.disabledWhen(a.project) ? decl.disabledWhy || 'Indisponível' : null) : null,
-      onLabel: decl.live && S.ui.liveMenu ? (anchor) => S.ui.liveMenu.open(anchor, path, decl) : null
+      onLabel: decl.live && S.ui.liveMenu ? (anchor) => S.ui.liveMenu.open(anchor, path, decl) : null,
+      // cadeado: trava o parâmetro no Sortear (guardado no projeto, fora do desfazer)
+      lock: decl.rand ? {
+        get: () => !!(a.project.ui.locks && a.project.ui.locks[path]),
+        toggle: () => a.dispatch({ type: 'apply', history: false, fn: (p) => {
+          const locks = Object.assign({}, p.ui.locks || {});
+          if (locks[path]) delete locks[path]; else locks[path] = true;
+          return P.setIn(p, 'ui.locks', locks);
+        } })
+      } : null
     }, extra || {});
   }
 

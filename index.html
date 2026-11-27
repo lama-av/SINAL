@@ -136,7 +136,7 @@ select.lista {
 /* ---------- faixa do Sinal e timeline ---------- */
 .faixa { border-top: 1px solid var(--linha); display: flex; align-items: center; gap: 12px; padding: 0 12px; min-width: 0; }
 .faixa canvas { flex: 1 1 auto; height: 32px; min-width: 0; display: block; image-rendering: pixelated; cursor: ew-resize; touch-action: none; }
-.faixa .faixa-rotulo { font-weight: 700; }
+.faixa .faixa-rotulo { font-weight: 700; white-space: nowrap; }
 .faixa .faixa-valor { font-size: 32px; line-height: 32px; font-weight: 700; width: 3ch; text-align: right; }
 .faixa.vivo .faixa-rotulo::before { content: "~ "; color: var(--tinta); }
 .timeline { border-top: 1px solid var(--linha); display: flex; align-items: center; gap: 8px; padding: 6px 12px; min-height: 40px; flex-wrap: wrap; }
@@ -190,6 +190,17 @@ input.cor::-webkit-color-swatch-wrapper { padding: 2px; }
 input.cor::-webkit-color-swatch { border: 0; }
 .nivel.arrastando { outline: 2px dashed var(--texto); outline-offset: -2px; }
 .nivel.arrastando::after { content: attr(data-frase); position: absolute; right: 4px; top: 4px; background: var(--texto); color: var(--fundo); padding: 0 4px; }
+
+/* ---------- cadeado (aparece no hover/foco; fica visível se travado) e menu de movimento ---------- */
+.trava { width: 20px; height: 24px; padding: 0 2px; background: none; border: 0; cursor: pointer; color: var(--texto-2); visibility: hidden; flex: 0 0 auto; }
+.trava svg { width: 12px; height: 12px; display: block; }
+.linha:hover .trava, .linha:focus-within .trava, .linha.travado .trava { visibility: visible; }
+.linha.travado .trava { color: var(--texto); }
+@media (hover: none) { .trava { visibility: visible; } }
+.menu-vivo { position: fixed; z-index: 10; background: var(--fundo); border: 1px solid var(--texto); padding: 8px 12px; }
+.menu-vivo .segmentos { margin-bottom: 4px; }
+.menu-vivo .segmentos .btn { height: 24px; padding: 0 6px; }
+.rotulo[title] { cursor: pointer; }
 
 </style>
 </head>
@@ -417,6 +428,13 @@ input.cor::-webkit-color-swatch { border: 0; }
     return x;
   }
 
+  // Arredonda ao passo da declaração e aplica os limites.
+  function snap(d, v) {
+    const st = step(d);
+    const x = +(Math.round((v - d.min) / st) * st + d.min).toFixed(6);
+    return clamp(d, x);
+  }
+
   // Coage um valor qualquer para a declaração. Devolve { value, changed }.
   // `changed` = o valor precisou ser corrigido (fora do limite, tipo errado → padrão).
   function coerce(d, v) {
@@ -497,7 +515,7 @@ input.cor::-webkit-color-swatch { border: 0; }
     return parseFloat(s);
   }
 
-  S.params = { TYPES, checkDecl, step, clamp, coerce, get, setIn, deepFreeze, format, parse };
+  S.params = { TYPES, checkDecl, step, clamp, snap, coerce, get, setIn, deepFreeze, format, parse };
 })(window.SINAL = window.SINAL || {});
 
 </script>
@@ -622,9 +640,56 @@ input.cor::-webkit-color-swatch { border: 0; }
     return c;
   }
 
-  // Avaliadores por fonte. Nesta versão (0.2) só o número fixo é avaliado; as fontes de movimento
-  // devolvem o valor de repouso. LFO e ruído entram no #016 (0.4); pistas, sequência e mod na 0.7.
+  // Avaliadores por fonte. LFO e ruído desde a 0.4 (#016). Rampa, sequência, pista solta e mod entram na 0.7:
+  // até lá, devolvem o valor de repouso.
   const evaluators = {};
+  const TAU = Math.PI * 2;
+
+  // Pista (usada dentro de um campo de LFO/ruído nesta versão; pista solta na timeline entra na 0.7).
+  function evalTrack(v, t) {
+    const k = v.keys;
+    if (k.length === 1) return k[0][1];
+    const end = k[k.length - 1][0];
+    let tt = t;
+    if (end > 0) {
+      if (v.mode === 'loop') tt = t % end;
+      else if (v.mode === 'pingpong') { const c = t % (2 * end); tt = c > end ? 2 * end - c : c; }
+    }
+    if (tt <= k[0][0]) return k[0][1];
+    for (let i = 1; i < k.length; i++) {
+      if (tt <= k[i][0]) {
+        const a = k[i - 1], b = k[i];
+        const u = (tt - a[0]) / Math.max(1e-9, b[0] - a[0]);
+        return a[1] + (b[1] - a[1]) * S.ease.apply(b[2] || 'linear', u);
+      }
+    }
+    return k[k.length - 1][1];
+  }
+  const f = (x, t) => (typeof x === 'number' ? x : isMotion(x) && x.src === 'track' ? evalTrack(x, t) : 0);
+  function seconds(period, unit, bpm) { return unit === 'beat' ? period * 60 / (bpm || 120) : period; }
+
+  // Formas da onda, todas começando em 0 e subindo (como o seno), entre −1 e 1.
+  function wave(shape, x) {
+    const fr = x - Math.floor(x);
+    switch (shape) {
+      case 'tri': { const u = (fr + 0.25) % 1; return 1 - 4 * Math.abs(u - 0.5); }
+      case 'saw': return 2 * ((fr + 0.5) % 1) - 1;
+      case 'square': return fr < 0.5 ? 1 : -1;
+      default: return Math.sin(TAU * fr);
+    }
+  }
+  evaluators.lfo = (v, t, env) => {
+    const per = Math.max(0.01, seconds(f(v.period, t), v.unit, env.bpm));
+    const x = f(v.phase, t) + t / per;
+    let w = wave(v.shape, x);
+    if (v.smooth) w = w + (Math.sin(TAU * (x - Math.floor(x))) - w) * v.smooth;   // suaviza puxando para o seno
+    return f(v.center, t) + f(v.amp, t) * w;
+  };
+  evaluators.noise = (v, t, env) => {
+    const per = Math.max(0.01, f(v.period, t));
+    const seed = S.prng.hash(env.seed >>> 0, v.seed | 0, S.prng.hashString(env.path || ''));
+    return f(v.center, t) + f(v.amp, t) * (2 * S.noise.noise1(seed, t / per, v.smooth) - 1);
+  };
 
   function evaluate(v, t, env) {
     let x;
@@ -638,7 +703,7 @@ input.cor::-webkit-color-swatch { border: 0; }
     return decl ? S.params.clamp(decl, x) : x;
   }
 
-  S.live = { SRC, SHAPES, MODES, NESTABLE, isMotion, validate, base, setBase, evaluate, evaluators };
+  S.live = { SRC, SHAPES, MODES, NESTABLE, isMotion, validate, base, setBase, evaluate, evaluators, wave, evalTrack };
 })(window.SINAL = window.SINAL || {});
 
 </script>
@@ -833,6 +898,10 @@ input.cor::-webkit-color-swatch { border: 0; }
           options: [{ value: 'time', label: 'Por tempo' }, { value: 'manual', label: 'Manual' }] },
         { ui: 'swapNow' }
       ].concat(S.project && S.project.extraItems ? S.project.extraItems('modules') : []) },
+      { id: 'motion', label: 'Movimento', side: 'right', items: [
+        { path: 'seed', type: 'int', label: 'Semente', min: 0, max: 99999, step: 1, default: 1987 },
+        { ui: 'mutate' }
+      ] },
       { id: 'export', label: 'Exportar', side: 'right', open: true, items: [{ ui: 'export' }] }
     ];
     // Pedidos seguintes acrescentam seções (Módulos e tons, Movimento) por `extraSections`.
@@ -868,7 +937,6 @@ input.cor::-webkit-color-swatch { border: 0; }
   // Parâmetros extras que não aparecem em nenhuma seção, mas existem no projeto (ex.: tamanho de exportação).
   const HIDDEN = [
     { path: 'frame.exportSize', type: 'int', label: 'Tamanho', min: 256, max: 4096, step: 1, default: 1080 },
-    { path: 'seed', type: 'int', label: 'Semente', min: 0, max: 4294967295, step: 1, default: 1987 },
     { path: 'modules.swap.count', type: 'int', label: 'Trocas', min: 0, max: 1000000000, step: 1, default: 0 }
   ];
 
@@ -892,7 +960,7 @@ input.cor::-webkit-color-swatch { border: 0; }
         swap: { on: false, amount: 0.1, reach: 1, hold: 0.5, trigger: 'time', count: 0 }
       },
       ink: { base: 'screen', oneInk: true, ink: '#ffffff', background: '#000000' },
-      ui: { open: {}, exportCustom: false }
+      ui: { open: {}, exportCustom: false, locks: {} }
     };
     for (const s of sections()) if (s.open) p.ui.open[s.id] = true;
     const d = S.registry.get('dither', p.dither.algo);
@@ -1025,6 +1093,11 @@ input.cor::-webkit-color-swatch { border: 0; }
       for (const k of Object.keys(input.ui.open)) if (input.ui.open[k] === true && /^[a-z]+$/.test(k)) open[k] = true;
       p = P.setIn(p, 'ui.open', open);
     }
+    if (input.ui && input.ui.locks && typeof input.ui.locks === 'object') {
+      const locks = {};
+      for (const k of Object.keys(input.ui.locks)) if (input.ui.locks[k] === true && /^[a-zA-Z0-9.]{1,80}$/.test(k)) locks[k] = true;
+      p = P.setIn(p, 'ui.locks', locks);
+    }
     return { project: p, warnings };
   }
 
@@ -1071,6 +1144,7 @@ input.cor::-webkit-color-swatch { border: 0; }
     function walk(v, path) {
       if (S.live.isMotion(v)) {
         moving = true;
+        if (env.holds && env.holds.has(path)) return S.live.base(v);   // segurando o controle: fica parado
         const decl = declFor(project, path);
         return S.live.evaluate(v, t, { seed, bpm, path, decl, luma: env.luma });
       }
@@ -1163,6 +1237,77 @@ input.cor::-webkit-color-swatch { border: 0; }
     return h;
   }
   S.history = { create };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/core/mutate.js ---
+// core/mutate.js — Sortear (doc 10 §3.5): sorteia só os parâmetros marcados `rand: true`, dentro de randMin/randMax,
+// e menos os travados no cadeado (project.ui.locks). Cada sorteio vai para uma galeria de 50 (para comparar:
+// "a terceira era melhor") e também para o desfazer normal (quem chama faz o dispatch).
+// Função pura: dado o projeto e o número do sorteio, o resultado é sempre o mesmo.
+(function (S) {
+  'use strict';
+  const P = S.params;
+  const LIMIT = 50;
+
+  function candidates(project) {
+    const locks = (project.ui && project.ui.locks) || {};
+    return S.project.allParams(project).filter((x) => x.decl.rand && !locks[x.path] &&
+      (x.decl.type === 'num' || x.decl.type === 'int') && !(x.decl.disabledWhen && x.decl.disabledWhen(project)));
+  }
+
+  // Valores atuais (de repouso) dos parâmetros sorteáveis: { caminho: número }.
+  function snapshot(project, list) {
+    const o = {};
+    for (const { path } of list || candidates(project)) {
+      const v = P.get(project, path);
+      o[path] = typeof v === 'number' ? v : S.live.base(v);
+    }
+    return o;
+  }
+
+  // Sorteio número `n`: devolve { values } com os novos valores.
+  function roll(project, n) {
+    const list = candidates(project);
+    const r = S.prng.create(S.prng.hash(project.seed >>> 0, n, 0x5047));
+    const values = {};
+    for (const { path, decl } of list) {
+      const lo = decl.randMin !== undefined ? decl.randMin : decl.min;
+      const hi = decl.randMax !== undefined ? decl.randMax : decl.max;
+      values[path] = P.snap(decl, lo + r.next() * (hi - lo));
+    }
+    return { values };
+  }
+
+  // Aplica valores ao projeto. Parâmetro em movimento: muda o valor de repouso (centro), não apaga o movimento.
+  function apply(project, values) {
+    let p = project;
+    for (const path of Object.keys(values)) {
+      const cur = P.get(p, path);
+      if (cur === undefined) continue;
+      p = P.setIn(p, path, S.live.isMotion(cur) ? S.live.setBase(cur, values[path]) : values[path]);
+    }
+    return p;
+  }
+
+  // Galeria: a primeira entrada guarda como estava antes do primeiro sorteio, para "voltar" chegar lá.
+  function gallery() {
+    const g = {
+      items: [], index: -1, counter: 0,
+      push(values) {
+        if (g.index < g.items.length - 1) g.items = g.items.slice(0, g.index + 1);
+        g.items.push(values);
+        if (g.items.length > LIMIT) g.items.splice(0, g.items.length - LIMIT);
+        g.index = g.items.length - 1;
+      },
+      prev() { if (g.index <= 0) return null; g.index--; return g.items[g.index]; },
+      next() { if (g.index >= g.items.length - 1) return null; g.index++; return g.items[g.index]; }
+    };
+    return g;
+  }
+
+  S.mutate = { LIMIT, candidates, snapshot, roll, apply, gallery };
 })(window.SINAL = window.SINAL || {});
 
 </script>
@@ -2761,6 +2906,7 @@ input.cor::-webkit-color-swatch { border: 0; }
     _strip: null,
     _raf: 0,
     _denseWarned: false,
+    holds: new Set(),        // caminhos em movimento que a pessoa está segurando (param enquanto segura)
 
     init(opts) {
       opts = opts || {};
@@ -2882,7 +3028,7 @@ input.cor::-webkit-color-swatch { border: 0; }
       const t = app.clock.tick(now);
       const cur = app.project.source.media && app.media.get(app.project.source.media);
       if (cur && cur.sync) cur.sync(app.clock);
-      const st = S.resolve.resolve(app.project, t);
+      const st = S.resolve.resolve(app.project, t, { holds: app.holds });
       app.frameState = st;
       if (app.pipeline && app._canvas) {
         const r = app.pipeline.render(st, app._canvas, {
@@ -2963,6 +3109,7 @@ input.cor::-webkit-color-swatch { border: 0; }
     theme: [[0, 0, 5, 1], [0, 1, 1, 4], [4, 1, 1, 4], [0, 4, 5, 1], [1, 1, 2, 3]],
     play: [[1, 0], [1, 1], [2, 1], [1, 2], [2, 2], [3, 2], [1, 3], [2, 3], [1, 4]],
     pause: [[1, 0, 1, 5], [3, 0, 1, 5]],
+    lock: [[1, 0, 3, 1], [1, 1], [3, 1], [0, 2, 5, 3]],
     restart: [[0, 0, 1, 5], [4, 0], [3, 1], [4, 1], [2, 2], [3, 2], [4, 2], [3, 3], [4, 3], [4, 4]]
   };
   function icon(name) {
@@ -3045,12 +3192,7 @@ input.cor::-webkit-color-swatch { border: 0; }
   const P = S.params;
   let uid = 0;
 
-  function snap(d, v) {
-    const st = P.step(d);
-    let x = Math.round((v - d.min) / st) * st + d.min;
-    x = +x.toFixed(6);
-    return P.clamp(d, x);
-  }
+  const snap = P.snap;
   function blink(el) { el.classList.remove('pisca'); void el.offsetWidth; el.classList.add('pisca'); }
 
   // b = { decl, path, get(): valor do projeto, live(): valor do quadro, set(v, gesto), disabled(): motivo|null,
@@ -3064,7 +3206,9 @@ input.cor::-webkit-color-swatch { border: 0; }
     const track = h('div.slider', { role: 'slider', tabindex: 0, 'aria-labelledby': id + 'l',
       'aria-valuemin': d.min, 'aria-valuemax': d.max }, [fill, knob]);
     const field = h('input.campo', { type: 'text', inputmode: 'decimal', 'aria-labelledby': id + 'l', spellcheck: 'false', autocomplete: 'off' });
-    const row = h('div.linha', { 'data-path': b.path }, [label, h('div.resto', null, [track, field])]);
+    const lock = b.lock ? h('button.trava', { type: 'button', 'aria-label': 'Travar ' + d.label + ' no Sortear', title: 'Travar no Sortear' }, [S.dom.icon('lock')]) : null;
+    if (lock) lock.addEventListener('click', () => b.lock.toggle());
+    const row = h('div.linha', { 'data-path': b.path }, [label, h('div.resto', null, [track, field].concat(lock ? [lock] : []))]);
     let dragging = false, startX = 0, startV = 0, editing = false, lastShown = null;
 
     const cur = () => { const v = b.get(); return typeof v === 'number' ? v : S.live.base(v); };
@@ -3167,6 +3311,7 @@ input.cor::-webkit-color-swatch { border: 0; }
       const moving = S.live.isMotion(b.get());
       row.classList.toggle('vivo', moving);
       label.textContent = (moving ? '~ ' : '') + d.label;
+      if (lock) { const on = b.lock.get(); lock.setAttribute('aria-pressed', on ? 'true' : 'false'); row.classList.toggle('travado', on); }
     }
     return { el: row, update: () => show(false), focus: () => track.focus(), label };
   }
@@ -3268,7 +3413,16 @@ input.cor::-webkit-color-swatch { border: 0; }
       live: () => (a.frameState ? P.get(a.frameState, path) : undefined),
       set: (v, gesture) => a.dispatch({ type: 'set', path, value: v, gesture, label: decl.label }),
       disabled: decl.disabledWhen ? () => (decl.disabledWhen(a.project) ? decl.disabledWhy || 'Indisponível' : null) : null,
-      onLabel: decl.live && S.ui.liveMenu ? (anchor) => S.ui.liveMenu.open(anchor, path, decl) : null
+      onLabel: decl.live && S.ui.liveMenu ? (anchor) => S.ui.liveMenu.open(anchor, path, decl) : null,
+      // cadeado: trava o parâmetro no Sortear (guardado no projeto, fora do desfazer)
+      lock: decl.rand ? {
+        get: () => !!(a.project.ui.locks && a.project.ui.locks[path]),
+        toggle: () => a.dispatch({ type: 'apply', history: false, fn: (p) => {
+          const locks = Object.assign({}, p.ui.locks || {});
+          if (locks[path]) delete locks[path]; else locks[path] = true;
+          return P.setIn(p, 'ui.locks', locks);
+        } })
+      } : null
     }, extra || {});
   }
 
@@ -4070,6 +4224,221 @@ input.cor::-webkit-color-swatch { border: 0; }
     if ((e.key === 'q' || e.key === 'Q') && !e.ctrlKey && !e.metaKey && !e.altKey) return swapNow();
     return false;
   });
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/ui/livemenu.js ---
+// ui/livemenu.js — menu do parâmetro (doc 10 §3.3): clicar no rótulo de um controle vivo (ou foco + M) abre um painel
+// preso ao controle, sem diálogo: Fixo · LFO · Ruído (Rampa, Sequência e Pista chegam na 0.7). Vale na hora; não
+// há "Aplicar". Fecha ao clicar fora, com Esc ou clicando de novo no rótulo. Trocar para Fixo guarda a última
+// definição durante a sessão (voltar para LFO restaura).
+(function (S) {
+  'use strict';
+  const { h } = S.dom;
+  const P = S.params;
+  const memory = new Map();   // caminho → última definição de movimento (só nesta sessão)
+  let open = null;            // { path, el, anchor, controls, update }
+
+  const SRC = [
+    { v: 'fixed', label: 'Fixo' }, { v: 'lfo', label: 'LFO' }, { v: 'noise', label: 'Ruído' },
+    { v: 'ramp', label: 'Rampa', soon: true }, { v: 'seq', label: 'Sequência', soon: true }, { v: 'track', label: 'Pista', soon: true }
+  ];
+  const SHAPES = [{ value: 'sine', label: 'Seno' }, { value: 'tri', label: 'Triângulo' }, { value: 'saw', label: 'Serra' }, { value: 'square', label: 'Quadrada' }];
+
+  function close() {
+    if (!open) return false;
+    open.el.remove();
+    document.removeEventListener('pointerdown', outside, true);
+    if (open.anchor && open.anchor.focus) open.anchor.focus();
+    open = null;
+    return true;
+  }
+  function outside(e) { if (open && !open.el.contains(e.target) && e.target !== open.anchor) close(); }
+
+  function defaultsFor(src, decl, base) {
+    const span = decl.max - decl.min;
+    const amp = Math.min(span / 4, Math.max(base - decl.min, decl.max - base, span / 8));
+    if (src === 'lfo') return { src: 'lfo', shape: 'sine', center: base, amp: P.snap(Object.assign({}, decl, { min: 0, max: span }), amp), period: 4, unit: 's', phase: 0, smooth: 0 };
+    return { src: 'noise', center: base, amp: P.snap(Object.assign({}, decl, { min: 0, max: span }), amp), period: 2, seed: 0, smooth: 0.5 };
+  }
+
+  function build(path, decl, anchor) {
+    const a = S.app;
+    const cur = () => P.get(a.project, path);
+    const setDef = (v, gesture) => a.dispatch({ type: 'set', path, value: v, raw: true, gesture, label: decl.label });
+    const el = h('div.menu-vivo', { role: 'group', 'aria-label': 'Movimento: ' + decl.label });
+    const srcRow = h('div.segmentos', { role: 'radiogroup', 'aria-label': 'Fonte de movimento' });
+    const srcBtns = SRC.map((o) => {
+      const b = h('button.btn', { type: 'button', role: 'radio', disabled: !!o.soon, title: o.soon ? 'Chega na versão 0.7' : null }, o.label);
+      b.addEventListener('click', () => {
+        const c = cur();
+        const base = typeof c === 'number' ? c : S.live.base(c);
+        if (S.live.isMotion(c)) memory.set(path + ':' + c.src, c);
+        if (o.v === 'fixed') setDef(P.clamp(decl, base));
+        else if (!S.live.isMotion(c) || c.src !== o.v) setDef(memory.get(path + ':' + o.v) || defaultsFor(o.v, decl, base));
+        rebuild();
+      });
+      return b;
+    });
+    S.dom.append(srcRow, srcBtns);
+    const fields = h('div');
+    const foot = h('div.ajuda');
+    S.dom.append(el, [srcRow, fields, foot]);
+    let controls = [];
+
+    function field(key, d, toUi, fromUi) {
+      return S.controls.slider({
+        decl: d, path: path + '#' + key,
+        get: () => { const c = cur(); const v = S.live.isMotion(c) ? c[key] : undefined; return typeof v === 'number' ? (toUi ? toUi(v) : v) : d.default; },
+        set: (v, g) => { const c = cur(); if (!S.live.isMotion(c)) return; setDef(Object.assign({}, c, { [key]: fromUi ? fromUi(v) : v }), g); }
+      });
+    }
+    function rebuild() {
+      S.dom.clear(fields);
+      const c = cur();
+      const src = S.live.isMotion(c) ? c.src : 'fixed';
+      srcBtns.forEach((b, i) => b.setAttribute('aria-checked', SRC[i].v === src ? 'true' : 'false'));
+      controls = [];
+      if (src === 'lfo' || src === 'noise') {
+        const span = decl.max - decl.min, st = P.step(decl);
+        if (src === 'lfo') {
+          const shape = S.controls.segmented({ decl: { label: 'Onda', options: SHAPES, ui: 'segmented' }, path: path + '#shape',
+            get: () => cur().shape, set: (v) => setDef(Object.assign({}, cur(), { shape: v })) });
+          controls.push(shape);
+        }
+        controls.push(field('center', { type: 'num', label: 'Centro', min: decl.min, max: decl.max, step: st, default: decl.default }));
+        controls.push(field('amp', { type: 'num', label: 'Amplitude', min: 0, max: span, step: st, default: span / 4 }));
+        controls.push(field('period', { type: 'num', label: 'Frequência', min: 0.01, max: 10, step: 0.01, default: 0.25 },
+          (per) => 1 / per, (hz) => 1 / Math.max(0.01, hz)));
+        if (src === 'lfo') controls.push(field('phase', { type: 'num', label: 'Fase', min: 0, max: 1, step: 0.01, default: 0 }));
+        controls.push(field('smooth', { type: 'num', label: 'Suavização', min: 0, max: 1, step: 0.01, default: 0 }));
+        controls.forEach((x) => fields.appendChild(x.el));
+        foot.textContent = 'Este controle está em movimento.';
+      } else foot.textContent = '';
+      update();
+    }
+    function update() { controls.forEach((x) => x.update()); }
+    rebuild();
+    return { el, update, rebuild };
+  }
+
+  S.ui.liveMenu = {
+    open(anchor, path, decl) {
+      if (!decl || !decl.live) return;
+      if (open && open.path === path) { close(); return; }
+      close();
+      const m = build(path, decl, anchor);
+      document.body.appendChild(m.el);
+      const r = anchor.getBoundingClientRect();
+      const w = Math.min(300, window.innerWidth - 16);
+      m.el.style.width = w + 'px';
+      m.el.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + 'px';
+      const below = r.bottom + 4, hgt = m.el.offsetHeight;
+      m.el.style.top = (below + hgt > window.innerHeight - 8 ? Math.max(8, r.top - hgt - 4) : below) + 'px';
+      open = { path, el: m.el, anchor, update: m.update };
+      setTimeout(() => document.addEventListener('pointerdown', outside, true), 0);
+      const first = m.el.querySelector('[aria-checked="true"]') || m.el.querySelector('button');
+      if (first) first.focus();
+    },
+    close,
+    isOpen: () => !!open
+  };
+
+  // Esc fecha o menu antes de qualquer outra coisa.
+  const prevEsc = S.ui.escape;
+  S.ui.escape = () => close() || (prevEsc ? prevEsc() : false);
+  // Com o projeto mudando (desfazer, sorteio), o menu acompanha.
+  S.ui.onMount = S.ui.onMount || [];
+  S.ui.onMount.push(() => S.app.subscribe((t) => { if (t === 'project' && open) open.update(); }));
+  // Segurar a faixa do Sinal com ele em movimento: pausa só ele enquanto segura (doc 10 §3.1).
+  S.ui.liveHold = (path, on) => { if (on) S.app.holds.add(path); else S.app.holds.delete(path); };
+
+  // M: abre o menu do controle com foco.
+  S.ui.keys.add((e) => {
+    if (!(e.key === 'm' || e.key === 'M') || e.ctrlKey || e.metaKey || e.altKey) return false;
+    const el = document.activeElement;
+    const row = el && el.closest ? el.closest('[data-path]') : null;
+    const path = row ? row.getAttribute('data-path') : (el && el.closest && el.closest('.faixa') ? 'signal.value' : null);
+    if (!path || path.includes('#')) return false;
+    const decl = S.project.declAt(path, S.app.project);
+    if (!decl || !decl.live) return false;
+    S.ui.liveMenu.open(row ? row.querySelector('.rotulo') : el, path, decl);
+    return true;
+  });
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/ui/movement.js ---
+// ui/movement.js — seção Movimento: Semente, Sortear (R), Sorteio anterior (Shift+R), Sorteio seguinte (doc 10 §3.5).
+// Desfazer volta a última ação, seja qual for; anterior/seguinte passeiam pela galeria de sorteios (até 50), mesmo
+// depois de outros ajustes. Leitura "Sorteio 12" no status por 2 s.
+(function (S) {
+  'use strict';
+  const { h, mod } = S.dom;
+  const G = S.mutate.gallery();
+  let flash = '', flashT = 0;
+
+  function show(text) {
+    flash = text;
+    clearTimeout(flashT);
+    flashT = setTimeout(() => { flash = ''; if (S.ui.shellRef) S.ui.shellRef.updateStatus(true); }, 2000);
+    if (S.ui.shellRef) S.ui.shellRef.updateStatus(true);
+  }
+
+  function apply(values, label) {
+    S.app.dispatch({ type: 'apply', label, fn: (p) => S.mutate.apply(p, values) });
+  }
+
+  function roll() {
+    const a = S.app;
+    if (!G.items.length) G.push(S.mutate.snapshot(a.project));   // como estava antes do primeiro sorteio
+    G.counter++;
+    const r = S.mutate.roll(a.project, G.counter);
+    apply(r.values, 'Sortear');
+    G.push(S.mutate.snapshot(a.project));
+    G.labels = G.labels || [];
+    G.labels[G.index] = G.counter;
+    show('Sorteio ' + G.counter);
+  }
+  function step(dir) {
+    const v = dir < 0 ? G.prev() : G.next();
+    if (!v) return false;
+    apply(v, dir < 0 ? 'Sorteio anterior' : 'Sorteio seguinte');
+    show(G.index === 0 ? 'Antes do primeiro sorteio' : 'Sorteio ' + ((G.labels && G.labels[G.index]) || G.index));
+    return true;
+  }
+
+  S.ui.components.mutate = function () {
+    const bR = h('button.btn.borda', { type: 'button', title: 'Sortear (R)' }, 'Sortear');
+    const bP = h('button.btn.borda', { type: 'button', title: 'Sorteio anterior (Shift+R)' }, 'Sorteio anterior');
+    const bN = h('button.btn.borda', { type: 'button' }, 'Sorteio seguinte');
+    bR.addEventListener('click', roll);
+    bP.addEventListener('click', () => step(-1));
+    bN.addEventListener('click', () => step(1));
+    const help = h('div.ajuda', null, 'Sorteia só os controles com cadeado aberto, dentro de faixas seguras.');
+    const el = h('div', null, [h('div.botoes', null, [bR, bP, bN]), help]);
+    return {
+      el,
+      update() { bP.disabled = G.index <= 0; bN.disabled = G.index >= G.items.length - 1; }
+    };
+  };
+
+  S.ui.keys.add((e) => {
+    if (!(e.key === 'r' || e.key === 'R') || e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (e.shiftKey) step(-1); else roll();
+    return true;
+  });
+
+  S.ui.onMount = S.ui.onMount || [];
+  S.ui.onMount.push(() => {
+    const prev = S.ui.statusExtra;
+    S.ui.statusExtra = () => [prev ? prev() : '', flash].filter(Boolean).join(' · ');
+  });
+
+  S.ui.mutate = { roll, step, gallery: G };
+  void mod;
 })(window.SINAL = window.SINAL || {});
 
 </script>

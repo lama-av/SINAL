@@ -117,9 +117,56 @@
     return c;
   }
 
-  // Avaliadores por fonte. Nesta versão (0.2) só o número fixo é avaliado; as fontes de movimento
-  // devolvem o valor de repouso. LFO e ruído entram no #016 (0.4); pistas, sequência e mod na 0.7.
+  // Avaliadores por fonte. LFO e ruído desde a 0.4 (#016). Rampa, sequência, pista solta e mod entram na 0.7:
+  // até lá, devolvem o valor de repouso.
   const evaluators = {};
+  const TAU = Math.PI * 2;
+
+  // Pista (usada dentro de um campo de LFO/ruído nesta versão; pista solta na timeline entra na 0.7).
+  function evalTrack(v, t) {
+    const k = v.keys;
+    if (k.length === 1) return k[0][1];
+    const end = k[k.length - 1][0];
+    let tt = t;
+    if (end > 0) {
+      if (v.mode === 'loop') tt = t % end;
+      else if (v.mode === 'pingpong') { const c = t % (2 * end); tt = c > end ? 2 * end - c : c; }
+    }
+    if (tt <= k[0][0]) return k[0][1];
+    for (let i = 1; i < k.length; i++) {
+      if (tt <= k[i][0]) {
+        const a = k[i - 1], b = k[i];
+        const u = (tt - a[0]) / Math.max(1e-9, b[0] - a[0]);
+        return a[1] + (b[1] - a[1]) * S.ease.apply(b[2] || 'linear', u);
+      }
+    }
+    return k[k.length - 1][1];
+  }
+  const f = (x, t) => (typeof x === 'number' ? x : isMotion(x) && x.src === 'track' ? evalTrack(x, t) : 0);
+  function seconds(period, unit, bpm) { return unit === 'beat' ? period * 60 / (bpm || 120) : period; }
+
+  // Formas da onda, todas começando em 0 e subindo (como o seno), entre −1 e 1.
+  function wave(shape, x) {
+    const fr = x - Math.floor(x);
+    switch (shape) {
+      case 'tri': { const u = (fr + 0.25) % 1; return 1 - 4 * Math.abs(u - 0.5); }
+      case 'saw': return 2 * ((fr + 0.5) % 1) - 1;
+      case 'square': return fr < 0.5 ? 1 : -1;
+      default: return Math.sin(TAU * fr);
+    }
+  }
+  evaluators.lfo = (v, t, env) => {
+    const per = Math.max(0.01, seconds(f(v.period, t), v.unit, env.bpm));
+    const x = f(v.phase, t) + t / per;
+    let w = wave(v.shape, x);
+    if (v.smooth) w = w + (Math.sin(TAU * (x - Math.floor(x))) - w) * v.smooth;   // suaviza puxando para o seno
+    return f(v.center, t) + f(v.amp, t) * w;
+  };
+  evaluators.noise = (v, t, env) => {
+    const per = Math.max(0.01, f(v.period, t));
+    const seed = S.prng.hash(env.seed >>> 0, v.seed | 0, S.prng.hashString(env.path || ''));
+    return f(v.center, t) + f(v.amp, t) * (2 * S.noise.noise1(seed, t / per, v.smooth) - 1);
+  };
 
   function evaluate(v, t, env) {
     let x;
@@ -133,5 +180,5 @@
     return decl ? S.params.clamp(decl, x) : x;
   }
 
-  S.live = { SRC, SHAPES, MODES, NESTABLE, isMotion, validate, base, setBase, evaluate, evaluators };
+  S.live = { SRC, SHAPES, MODES, NESTABLE, isMotion, validate, base, setBase, evaluate, evaluators, wave, evalTrack };
 })(window.SINAL = window.SINAL || {});

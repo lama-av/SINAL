@@ -101,6 +101,10 @@
           options: [{ value: 'time', label: 'Por tempo' }, { value: 'manual', label: 'Manual' }] },
         { ui: 'swapNow' }
       ].concat(S.project && S.project.extraItems ? S.project.extraItems('modules') : []) },
+      { id: 'motion', label: 'Movimento', side: 'right', items: [
+        { path: 'seed', type: 'int', label: 'Semente', min: 0, max: 99999, step: 1, default: 1987 },
+        { ui: 'mutate' }
+      ] },
       { id: 'export', label: 'Exportar', side: 'right', open: true, items: [{ ui: 'export' }] }
     ];
     // Pedidos seguintes acrescentam seções (Módulos e tons, Movimento) por `extraSections`.
@@ -136,7 +140,6 @@
   // Parâmetros extras que não aparecem em nenhuma seção, mas existem no projeto (ex.: tamanho de exportação).
   const HIDDEN = [
     { path: 'frame.exportSize', type: 'int', label: 'Tamanho', min: 256, max: 4096, step: 1, default: 1080 },
-    { path: 'seed', type: 'int', label: 'Semente', min: 0, max: 4294967295, step: 1, default: 1987 },
     { path: 'modules.swap.count', type: 'int', label: 'Trocas', min: 0, max: 1000000000, step: 1, default: 0 }
   ];
 
@@ -160,7 +163,7 @@
         swap: { on: false, amount: 0.1, reach: 1, hold: 0.5, trigger: 'time', count: 0 }
       },
       ink: { base: 'screen', oneInk: true, ink: '#ffffff', background: '#000000' },
-      ui: { open: {}, exportCustom: false }
+      ui: { open: {}, exportCustom: false, locks: {} }
     };
     for (const s of sections()) if (s.open) p.ui.open[s.id] = true;
     const d = S.registry.get('dither', p.dither.algo);
@@ -292,6 +295,11 @@
       const open = {};
       for (const k of Object.keys(input.ui.open)) if (input.ui.open[k] === true && /^[a-z]+$/.test(k)) open[k] = true;
       p = P.setIn(p, 'ui.open', open);
+    }
+    if (input.ui && input.ui.locks && typeof input.ui.locks === 'object') {
+      const locks = {};
+      for (const k of Object.keys(input.ui.locks)) if (input.ui.locks[k] === true && /^[a-zA-Z0-9.]{1,80}$/.test(k)) locks[k] = true;
+      p = P.setIn(p, 'ui.locks', locks);
     }
     return { project: p, warnings };
   }

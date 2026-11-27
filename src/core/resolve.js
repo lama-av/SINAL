@@ -20,6 +20,7 @@
     function walk(v, path) {
       if (S.live.isMotion(v)) {
         moving = true;
+        if (env.holds && env.holds.has(path)) return S.live.base(v);   // segurando o controle: fica parado
         const decl = declFor(project, path);
         return S.live.evaluate(v, t, { seed, bpm, path, decl, luma: env.luma });
       }
