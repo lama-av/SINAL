@@ -169,3 +169,15 @@ select.lista {
   .secao-corpo, .secao-btn .seta { transition: none; }
   .pisca { animation: none; }
 }
+
+/* ---------- níveis de tom ---------- */
+.nivel { flex-wrap: wrap; padding: 2px 0; position: relative; }
+.nivel .resto { flex-wrap: wrap; justify-content: flex-start; }
+.nivel .rotulo { min-width: 64px; }
+.nivel select.lista { flex: 1 1 120px; }
+.nivel .btn { height: 24px; padding: 0 6px; }
+input.cor { width: 28px; height: 24px; padding: 0; border: 1px solid var(--linha); background: none; cursor: pointer; }
+input.cor::-webkit-color-swatch-wrapper { padding: 2px; }
+input.cor::-webkit-color-swatch { border: 0; }
+.nivel.arrastando { outline: 2px dashed var(--texto); outline-offset: -2px; }
+.nivel.arrastando::after { content: attr(data-frase); position: absolute; right: 4px; top: 4px; background: var(--texto); color: var(--fundo); padding: 0 4px; }

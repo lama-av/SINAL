@@ -225,3 +225,5 @@ Textos que a produção precisou e que não estavam acima. Mesmas regras de escr
 | Dica de Borda com Prender contorno desligado | Ligue Prender contorno para escolher a borda | #010 |
 | Módulos e tons, linha de cada nível | Nível 0 · Nível 1 … (opção de módulo vazio: Nenhum) | #013 |
 | Erro: vídeo solto num nível | Use uma imagem (SVG, PNG ou WebP) como módulo. | #013 |
+| Linha do nível: voltar a usar a tinta | Tinta (dica: "Usar a tinta") | #014 |
+| Rodapé dos níveis | Restaurar níveis padrão | #014 |

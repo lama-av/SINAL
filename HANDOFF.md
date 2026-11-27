@@ -581,16 +581,27 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
     Caractere; no Próprio, abrir um SVG ou PNG (proporção mantida). Mexer em Tamanho, Espaçamento e Escala mínima.
 
 ### #014 — Níveis de tom
-- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.4.0
+- **Status:** Feito · **Prioridade:** P1 · **Versão alvo:** 0.4.0
 - **Origem:** brief §6; doc 10 §3.4
 - **O que fazer:** 2 níveis por padrão, até 16; cada nível com módulo e cor próprios ou herdando a tinta; "Cor
   original" para módulos próprios; arrastar arquivo direto na linha do nível; remover módulo; restaurar níveis
   padrão sem confirmação, com aviso "Níveis padrão restaurados · Desfazer".
 - **Pronto quando:**
-  - [ ] L13 passa
-  - [ ] M12 passa
+  - [x] L13 passa
+  - [x] M12 passa
 - **Arquivos prováveis:** `src/ui/*`, `src/core/project.js`
-- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+- **Resposta do VS Code:**
+  - **O que mudou:** `ui/levels-extra.js` + `ui/levels.js`: Níveis (2 a 16; um arraste = uma ação de desfazer; níveis
+    novos repetem o módulo do último), cor própria por nível (seletor de cor) ou **Tinta** (herda a tinta), **Cor
+    original** e **Remover módulo** no módulo Próprio, arrastar um arquivo direto na linha do nível ("Solte para usar
+    no nível 3"; a fonte não muda), **Restaurar níveis padrão** sem confirmação, com o aviso "Níveis padrão
+    restaurados · Desfazer".
+  - **Conferido no navegador:** 4 níveis e 4 linhas; cor `#ff3399` no Nível 2; PNG solto na linha do Nível 3 vira
+    Próprio; Cor original liga; restaurar volta a 2 níveis e Desfazer volta a 4.
+  - **Testes:** L13 (2–16 níveis, nível sempre em 0…L−1 em todos os métodos com 2, 3, 7 e 16 níveis) e cor por nível →
+    26 passaram.
+  - **O que testar (Chrome):** M12: Níveis em 4 com Bayer 4×4; dar uma cor a um nível; arrastar um SVG ou PNG do
+    Explorer direto na linha de um nível; Cor original; Restaurar níveis padrão e Desfazer.
 
 ### #015 — Fusão de áreas fortes e troca aleatória estável
 - **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.4.0
