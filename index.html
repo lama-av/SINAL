@@ -5,6 +5,179 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SINAL</title>
 <!-- Montado por tools/montar.py. Não edite: edite src/ e dev.html. -->
+<style>
+/* styles.css — direção visual do doc 08: preto e branco puros, mono do sistema, cantos retos, grade de 4 px.
+   A única cor fora do canvas é --tinta (a tinta atual), só onde informa algo. */
+:root, [data-tema="escuro"] {
+  --fundo: #000000; --texto: #ffffff; --texto-2: #8c8c8c; --linha: #2e2e2e; --palco: #141414; --tinta: #ffffff;
+  color-scheme: dark;
+}
+[data-tema="claro"] {
+  --fundo: #ffffff; --texto: #000000; --texto-2: #6b6b6b; --linha: #d4d4d4; --palco: #ededed; --tinta: #000000;
+  color-scheme: light;
+}
+* { box-sizing: border-box; border-radius: 0; }
+html, body { margin: 0; height: 100%; background: var(--fundo); color: var(--texto); }
+body {
+  font-family: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-size: 12px; line-height: 16px; overflow: hidden;
+}
+button, input, select { font: inherit; color: inherit; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--texto); outline-offset: 2px; }
+
+/* ---------- casca ---------- */
+#app { height: 100%; }
+.casca {
+  display: grid; height: 100%;
+  grid-template-columns: 280px minmax(0, 1fr) 300px;
+  grid-template-rows: 40px minmax(0, 1fr);
+  grid-template-areas: "topo topo topo" "esq centro dir";
+}
+.topo {
+  grid-area: topo; display: flex; align-items: center; gap: 16px; padding: 0 12px;
+  border-bottom: 1px solid var(--linha); min-width: 0;
+}
+.marca { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 16px; font-weight: 700; letter-spacing: 0.08em; }
+.marca svg { width: 20px; height: 20px; display: block; }
+.topo .grupo { display: flex; align-items: center; gap: 4px; }
+.status { margin-left: auto; font-size: 11px; color: var(--texto-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.coluna { overflow-y: auto; overflow-x: hidden; min-height: 0; }
+.esq { grid-area: esq; border-right: 1px solid var(--linha); }
+.dir { grid-area: dir; border-left: 1px solid var(--linha); }
+.centro { grid-area: centro; display: grid; grid-template-rows: minmax(0, 1fr) 56px auto; min-width: 0; min-height: 0; }
+.abas { display: none; }
+
+/* ---------- botões ---------- */
+.btn {
+  background: none; border: 1px solid transparent; height: 28px; padding: 0 8px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+}
+.btn:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
+.btn:active:not(:disabled), .btn[aria-pressed="true"], .btn.destaque { background: var(--texto); color: var(--fundo); text-decoration: none; }
+.btn:disabled { color: var(--texto-2); cursor: default; }
+.btn.borda { border-color: var(--linha); }
+.icone { width: 28px; padding: 0; justify-content: center; }
+.icone svg { width: 20px; height: 20px; display: block; }
+
+/* ---------- seções ---------- */
+.secao { border-bottom: 1px solid var(--linha); }
+.secao > h2 { margin: 0; font-size: 13px; line-height: 20px; font-weight: 700; }
+.secao-btn {
+  width: 100%; display: flex; justify-content: space-between; align-items: center; background: none; border: 0;
+  padding: 8px 12px; cursor: pointer; font-weight: 700; text-align: left; font-size: 13px; line-height: 20px;
+}
+.secao-btn .seta { color: var(--texto-2); transition: transform 120ms; }
+.secao-btn[aria-expanded="false"] .seta { transform: rotate(-90deg); }
+.secao-corpo { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 120ms; }
+.secao-corpo[hidden] { display: grid; grid-template-rows: 0fr; visibility: hidden; }
+.secao-corpo > div { overflow: hidden; }
+.secao-corpo > div > .linhas { padding: 0 12px 12px; }
+
+/* ---------- linha de controle: rótulo …… [slider] [campo] ---------- */
+.linha { display: flex; align-items: center; gap: 8px; min-height: 28px; touch-action: pan-y; }
+.rotulo { flex: 0 0 auto; min-width: 88px; color: var(--texto); user-select: none; cursor: default; background: none; border: 0; padding: 0; text-align: left; }
+.linha.desligado .rotulo, .linha.desligado .valor { color: var(--texto-2); }
+.linha .resto { flex: 1 1 auto; display: flex; align-items: center; gap: 8px; min-width: 0; justify-content: flex-end; }
+.slider { position: relative; flex: 1 1 auto; height: 28px; cursor: pointer; min-width: 48px; touch-action: none; }
+.slider::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--linha); }
+.slider .cheio { position: absolute; left: 0; top: 50%; height: 1px; background: var(--texto); }
+.slider .alca { position: absolute; top: 6px; width: 8px; height: 16px; margin-left: -4px; background: var(--texto); }
+.slider[aria-disabled="true"] { cursor: default; }
+.slider[aria-disabled="true"] .alca, .slider[aria-disabled="true"] .cheio { background: var(--texto-2); }
+.linha.vivo .slider .cheio, .linha.vivo .slider .alca { background: var(--tinta); }
+.campo {
+  width: 6.5ch; flex: 0 0 auto; height: 24px; border: 1px solid var(--linha); background: none; text-align: right; padding: 0 4px;
+}
+.campo:disabled { color: var(--texto-2); }
+.linha.ativo .campo, .linha.ativo .valor { font-weight: 700; }
+.pisca { animation: pisca 300ms steps(2) 1; }
+@keyframes pisca { 50% { background: var(--texto); color: var(--fundo); } }
+.chave {
+  width: 28px; height: 28px; background: none; border: 0; padding: 0; cursor: pointer; display: inline-flex;
+  align-items: center; justify-content: center;
+}
+.chave::before { content: ""; width: 12px; height: 12px; border: 1px solid var(--texto); }
+.chave[aria-checked="true"]::before { background: var(--texto); }
+.chave:disabled::before { border-color: var(--texto-2); }
+.segmentos { display: flex; flex-wrap: wrap; gap: 0; }
+.segmentos .btn { border: 1px solid var(--linha); margin-left: -1px; }
+.segmentos .btn:first-child { margin-left: 0; }
+.segmentos .btn[aria-checked="true"] { background: var(--texto); color: var(--fundo); text-decoration: none; }
+select.lista {
+  flex: 1 1 auto; min-width: 0; height: 24px; background: var(--fundo); border: 1px solid var(--linha); padding: 0 4px;
+  appearance: none; -webkit-appearance: none; cursor: pointer;
+}
+.ajuda { color: var(--texto-2); font-size: 11px; line-height: 16px; margin: 4px 0; }
+.botoes { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+
+/* ---------- palco (canvas) ---------- */
+.palco { position: relative; background: var(--palco); min-height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.palco canvas { display: block; image-rendering: pixelated; }
+.palco.arrastando::after {
+  content: attr(data-frase); position: absolute; inset: 8px; border: 2px dashed var(--texto);
+  display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--fundo) 60%, transparent);
+  font-weight: 700; pointer-events: none;
+}
+.depurar { position: absolute; left: 8px; top: 8px; font-size: 11px; background: var(--fundo); color: var(--texto); padding: 2px 4px; pointer-events: none; }
+.avisos { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; pointer-events: none; }
+.aviso {
+  pointer-events: auto; background: var(--texto); color: var(--fundo); padding: 6px 8px; max-width: 100%;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.aviso .btn { height: 20px; padding: 0 4px; color: var(--fundo); text-decoration: underline; text-underline-offset: 3px; }
+.aviso .btn:active { background: var(--fundo); color: var(--texto); }
+.progresso { position: absolute; left: 0; top: 0; height: 2px; background: var(--texto); }
+
+/* ---------- faixa do Sinal e timeline ---------- */
+.faixa { border-top: 1px solid var(--linha); display: flex; align-items: center; gap: 12px; padding: 0 12px; min-width: 0; }
+.faixa canvas { flex: 1 1 auto; height: 32px; min-width: 0; display: block; image-rendering: pixelated; cursor: ew-resize; touch-action: none; }
+.faixa .faixa-rotulo { font-weight: 700; }
+.faixa .faixa-valor { font-size: 32px; line-height: 32px; font-weight: 700; width: 3ch; text-align: right; }
+.faixa.vivo .faixa-rotulo::before { content: "~ "; color: var(--tinta); }
+.timeline { border-top: 1px solid var(--linha); display: flex; align-items: center; gap: 8px; padding: 6px 12px; min-height: 40px; flex-wrap: wrap; }
+.tempo { color: var(--texto-2); font-size: 11px; }
+
+/* ---------- tablet: uma coluna com abas Entrada/Saída (a ordem do código continua topo → esq → centro → dir) ---------- */
+@media (max-width: 1279px) {
+  .casca { grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: 40px 36px minmax(0, 1fr);
+    grid-template-areas: "topo topo" "abas centro" "esq centro"; }
+  .abas { grid-area: abas; display: flex; border-bottom: 1px solid var(--linha); border-right: 1px solid var(--linha); }
+  .abas .btn { flex: 1; justify-content: center; height: 36px; }
+  .abas .btn[aria-selected="true"] { background: var(--texto); color: var(--fundo); }
+  .esq, .dir { grid-area: esq; border-left: 0; border-right: 1px solid var(--linha); }
+  .casca[data-aba="entrada"] .dir, .casca[data-aba="saida"] .esq { display: none; }
+}
+
+/* ---------- celular: tudo empilhado ---------- */
+@media (max-width: 767px) {
+  body { overflow: auto; }
+  .casca { display: flex; flex-direction: column; height: auto; min-height: 100%; }
+  .topo { order: 0; position: sticky; top: 0; z-index: 3; background: var(--fundo); height: 40px; flex: 0 0 auto; gap: 8px; }
+  .topo .projeto { display: none; }
+  .status { font-size: 10px; }
+  .centro { display: contents; }
+  .palco { order: 1; position: sticky; top: 40px; z-index: 2; height: 50vh; max-height: 50vh; flex: 0 0 auto; }
+  .faixa { order: 2; height: 56px; flex: 0 0 auto; background: var(--fundo); border-bottom: 1px solid var(--linha); }
+  .abas { display: none; }
+  .esq { order: 3; } .dir { order: 4; }
+  .esq, .dir { display: block !important; overflow: visible; border: 0; }
+  .timeline { order: 5; }
+  .linha, .btn, .chave { min-height: 40px; }
+  .slider { height: 40px; }
+  .slider .alca { top: 12px; }
+  .campo { height: 32px; }
+  .secao-btn { min-height: 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .secao-corpo, .secao-btn .seta { transition: none; }
+  .pisca { animation: none; }
+}
+
+</style>
 </head>
 <body>
 <div id="app"></div>
@@ -928,6 +1101,26 @@
 
 </script>
 <script>
+// --- src/core/store.js ---
+// core/store.js — localStorage só para tema e autosave (decisão 12), sempre com try/catch.
+// Se o navegador bloquear, o app continua e `blocked` fica verdadeiro (a UI avisa quando houver autosave, 0.6).
+(function (S) {
+  'use strict';
+  const PREFIX = 'sinal.';
+  const store = {
+    blocked: false,
+    get(k) {
+      try { return window.localStorage.getItem(PREFIX + k); } catch (e) { store.blocked = true; return null; }
+    },
+    set(k, v) {
+      try { window.localStorage.setItem(PREFIX + k, v); return true; } catch (e) { store.blocked = true; return false; }
+    }
+  };
+  S.store = store;
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
 // --- src/render/sample.js ---
 // render/sample.js — amostragem na resolução da grade (decisão 10): um canvas pequeno, reutilizado,
 // do tamanho colunas × linhas. A fonte desenha nele e sai um Float32Array de tons 0–1 (um por célula).
@@ -1691,6 +1884,721 @@
   };
 
   S.app = app;
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/ui/dom.js ---
+// ui/dom.js — criar elementos sem nunca inserir texto como HTML (decisão 13): só textContent e atributos.
+(function (S) {
+  'use strict';
+  const NS = 'http://www.w3.org/2000/svg';
+
+  // h('button.btn.icone', { onclick, 'aria-label': '…' }, ['texto', outroNó])
+  function h(sel, attrs, kids) {
+    const [tag, ...cls] = sel.split('.');
+    const el = document.createElement(tag || 'div');
+    if (cls.length) el.className = cls.join(' ');
+    if (attrs) for (const k of Object.keys(attrs)) {
+      const v = attrs[k];
+      if (v === undefined || v === null || v === false) continue;
+      if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+      else if (k === 'text') el.textContent = v;
+      else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+      else el.setAttribute(k, v === true ? '' : String(v));
+    }
+    if (kids !== undefined) append(el, kids);
+    return el;
+  }
+
+  function append(el, kids) {
+    for (const k of [].concat(kids)) {
+      if (k === null || k === undefined || k === false) continue;
+      el.appendChild(typeof k === 'string' || typeof k === 'number' ? document.createTextNode(String(k)) : k);
+    }
+    return el;
+  }
+
+  function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
+
+  // Ícones na grade 5×5 do logo (doc 08 §3): cada ícone é uma lista de células [x, y].
+  const ICONS = {
+    logo: [[0, 0, 5, 5]],
+    undo: [[1, 0], [0, 1], [1, 1], [2, 1], [3, 1], [1, 2], [4, 2], [4, 3], [1, 4], [2, 4], [3, 4], [4, 4]],
+    redo: [[3, 0], [1, 1], [2, 1], [3, 1], [4, 1], [0, 2], [3, 2], [0, 3], [0, 4], [1, 4], [2, 4], [3, 4]],
+    theme: [[0, 0, 5, 1], [0, 1, 1, 4], [4, 1, 1, 4], [0, 4, 5, 1], [1, 1, 2, 3]],
+    play: [[1, 0], [1, 1], [2, 1], [1, 2], [2, 2], [3, 2], [1, 3], [2, 3], [1, 4]],
+    pause: [[1, 0, 1, 5], [3, 0, 1, 5]],
+    restart: [[0, 0, 1, 5], [4, 0], [3, 1], [4, 1], [2, 2], [3, 2], [4, 2], [3, 3], [4, 3], [4, 4]]
+  };
+  function icon(name) {
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 5 5');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('shape-rendering', 'crispEdges');
+    for (const c of ICONS[name] || []) {
+      const r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', c[0]); r.setAttribute('y', c[1]);
+      r.setAttribute('width', c[2] || 1); r.setAttribute('height', c[3] || 1);
+      r.setAttribute('fill', 'currentColor');
+      svg.appendChild(r);
+    }
+    return svg;
+  }
+
+  const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
+  const mod = isMac ? 'Cmd' : 'Ctrl';
+
+  S.dom = { h, append, clear, icon, isMac, mod };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/ui/theme.js ---
+// ui/theme.js — tema escuro (padrão) e claro, guardado com try/catch; a tinta atual vira --tinta quando tiver
+// contraste ≥ 3:1 com o fundo (doc 08 §1), senão a interface usa --texto.
+(function (S) {
+  'use strict';
+  function lum(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+      v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  }
+  function contrast(a, b) { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+
+  const theme = {
+    current: 'escuro',
+    init() {
+      const saved = S.store.get('tema');
+      theme.apply(saved === 'claro' ? 'claro' : 'escuro');   // sem preferência: escuro, mesmo com o sistema claro
+    },
+    apply(t) {
+      theme.current = t;
+      document.documentElement.setAttribute('data-tema', t);
+      theme.ink(theme._ink);
+    },
+    toggle() {
+      theme.apply(theme.current === 'escuro' ? 'claro' : 'escuro');
+      S.store.set('tema', theme.current);
+      return theme.current;
+    },
+    ink(hex) {
+      theme._ink = hex;
+      const fundo = theme.current === 'escuro' ? '#000000' : '#ffffff';
+      const texto = theme.current === 'escuro' ? '#ffffff' : '#000000';
+      const ok = hex && contrast(hex, fundo) >= 3;
+      document.documentElement.style.setProperty('--tinta', ok ? hex : texto);
+    },
+    // cores atuais dos tokens (para a faixa do Sinal, que é desenhada em canvas)
+    token(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); },
+    contrast
+  };
+  S.theme = theme;
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/ui/controls.js ---
+// ui/controls.js — controles gerados a partir das declarações (doc 10 §3.2, doc 08 §4).
+// Slider + campo: arrastar, clicar no trilho, digitar (vírgula ou ponto), Enter confirma, Esc volta, Shift enquanto
+// arrasta = ajuste fino (1/10), setas/Home/End/PageUp/PageDown, roda do mouse só com o controle em foco, clique
+// duplo no rótulo = padrão. Um gesto contínuo = uma ação de desfazer.
+(function (S) {
+  'use strict';
+  const { h } = S.dom;
+  const P = S.params;
+  let uid = 0;
+
+  function snap(d, v) {
+    const st = P.step(d);
+    let x = Math.round((v - d.min) / st) * st + d.min;
+    x = +x.toFixed(6);
+    return P.clamp(d, x);
+  }
+  function blink(el) { el.classList.remove('pisca'); void el.offsetWidth; el.classList.add('pisca'); }
+
+  // b = { decl, path, get(): valor do projeto, live(): valor do quadro, set(v, gesto), disabled(): motivo|null,
+  //       display(): valor a mostrar quando desligado (opcional), onLabel(ev) (opcional, menu de movimento) }
+  function slider(b) {
+    const d = b.decl, id = 'c' + (++uid);
+    const label = b.onLabel
+      ? h('button.rotulo', { id: id + 'l', type: 'button', title: 'Movimento (M)' }, d.label)
+      : h('span.rotulo', { id: id + 'l' }, d.label);
+    const fill = h('div.cheio'), knob = h('div.alca');
+    const track = h('div.slider', { role: 'slider', tabindex: 0, 'aria-labelledby': id + 'l',
+      'aria-valuemin': d.min, 'aria-valuemax': d.max }, [fill, knob]);
+    const field = h('input.campo', { type: 'text', inputmode: 'decimal', 'aria-labelledby': id + 'l', spellcheck: 'false', autocomplete: 'off' });
+    const row = h('div.linha', { 'data-path': b.path }, [label, h('div.resto', null, [track, field])]);
+    let dragging = false, startX = 0, startV = 0, editing = false, lastShown = null;
+
+    const cur = () => { const v = b.get(); return typeof v === 'number' ? v : S.live.base(v); };
+    const pct = (v) => ((v - d.min) / (d.max - d.min)) * 100;
+    const isOff = () => !!(b.disabled && b.disabled());
+
+    function valueAt(clientX, fine) {
+      const r = track.getBoundingClientRect();
+      if (fine) return snap(d, startV + ((clientX - startX) / r.width) * (d.max - d.min) / 10);
+      return snap(d, d.min + ((clientX - r.left) / r.width) * (d.max - d.min));
+    }
+    track.addEventListener('pointerdown', (e) => {
+      if (isOff() || e.button !== 0) return;
+      e.preventDefault();
+      track.focus();
+      track.setPointerCapture(e.pointerId);
+      dragging = true; startX = e.clientX; startV = cur();
+      row.classList.add('ativo');
+      b.set(e.shiftKey ? startV : valueAt(e.clientX, false), 'begin');
+      if (!e.shiftKey) startV = cur();
+    });
+    track.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      if (e.shiftKey && !track._fine) { track._fine = true; startX = e.clientX; startV = cur(); }
+      if (!e.shiftKey && track._fine) track._fine = false;
+      b.set(valueAt(e.clientX, e.shiftKey));
+    });
+    const up = () => {
+      if (!dragging) return;
+      dragging = false; track._fine = false;
+      row.classList.remove('ativo');
+      b.set(cur(), 'end');
+    };
+    track.addEventListener('pointerup', up);
+    track.addEventListener('pointercancel', up);
+    track.addEventListener('lostpointercapture', up);
+    track.addEventListener('keydown', (e) => {
+      if (isOff()) return;
+      const st = P.step(d) * (e.shiftKey ? 10 : 1);
+      let v = null;
+      switch (e.key) {
+        case 'ArrowRight': case 'ArrowUp': v = cur() + st; break;
+        case 'ArrowLeft': case 'ArrowDown': v = cur() - st; break;
+        case 'PageUp': v = cur() + P.step(d) * 10; break;
+        case 'PageDown': v = cur() - P.step(d) * 10; break;
+        case 'Home': v = d.min; break;
+        case 'End': v = d.max; break;
+        default: return;
+      }
+      e.preventDefault();
+      b.set(snap(d, v));
+    });
+    const wheel = (e) => {
+      if (document.activeElement !== track && document.activeElement !== field) return;   // só com foco (decisão do chat)
+      if (isOff()) return;
+      e.preventDefault();
+      b.set(snap(d, cur() + (e.deltaY < 0 ? 1 : -1) * P.step(d)));
+    };
+    track.addEventListener('wheel', wheel, { passive: false });
+    field.addEventListener('wheel', wheel, { passive: false });
+
+    function commitField() {
+      const x = P.parse(field.value);
+      if (Number.isNaN(x)) { blink(field); show(true); return; }
+      const v = snap(d, x);
+      if (v !== x) blink(field);
+      b.set(v);
+      show(true);
+    }
+    field.addEventListener('focus', () => { editing = true; field.select(); });
+    field.addEventListener('blur', () => { if (editing) { editing = false; commitField(); } });
+    field.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); commitField(); field.select(); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); show(true); field.select(); }
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        b.set(snap(d, cur() + (e.key === 'ArrowUp' ? 1 : -1) * P.step(d) * (e.shiftKey ? 10 : 1)));
+        show(true); field.select();
+      }
+    });
+    label.addEventListener('dblclick', (e) => { e.preventDefault(); if (!isOff()) b.set(d.default); });
+    if (b.onLabel) {
+      let tm = 0;
+      label.addEventListener('click', (e) => { clearTimeout(tm); if (e.detail > 1) return; tm = setTimeout(() => b.onLabel(label), 220); });
+    }
+
+    function show(force) {
+      const off = isOff();
+      const base = off && b.display ? b.display() : cur();
+      const lv = b.live ? b.live() : base;
+      const anim = typeof lv === 'number' ? lv : base;
+      fill.style.width = pct(anim) + '%';
+      knob.style.left = pct(anim) + '%';
+      track.setAttribute('aria-valuenow', anim);
+      track.setAttribute('aria-valuetext', P.format(d, anim));
+      if (force || (!editing && base !== lastShown)) { field.value = P.format(d, base); lastShown = base; }
+      field.disabled = off; track.setAttribute('aria-disabled', off ? 'true' : 'false');
+      row.classList.toggle('desligado', off);
+      row.title = off ? b.disabled() : '';
+      const moving = S.live.isMotion(b.get());
+      row.classList.toggle('vivo', moving);
+      label.textContent = (moving ? '~ ' : '') + d.label;
+    }
+    return { el: row, update: () => show(false), focus: () => track.focus(), label };
+  }
+
+  function toggle(b) {
+    const d = b.decl, id = 'c' + (++uid);
+    const label = h('span.rotulo', { id: id + 'l' }, d.label);
+    const sw = h('button.chave', { type: 'button', role: 'switch', 'aria-labelledby': id + 'l' });
+    const row = h('div.linha', { 'data-path': b.path }, [label, h('div.resto', null, [sw])]);
+    const flip = () => { if (!(b.disabled && b.disabled())) b.set(!b.get()); };
+    sw.addEventListener('click', flip);
+    label.addEventListener('click', flip);
+    function show() {
+      sw.setAttribute('aria-checked', b.get() ? 'true' : 'false');
+      const off = !!(b.disabled && b.disabled());
+      sw.disabled = off; row.classList.toggle('desligado', off); row.title = off ? b.disabled() : '';
+    }
+    return { el: row, update: show };
+  }
+
+  function segmented(b) {
+    const d = b.decl;
+    const group = h('div.segmentos', { role: 'radiogroup', 'aria-label': d.label });
+    const btns = d.options.map((o) => {
+      const bt = h('button.btn', { type: 'button', role: 'radio', 'data-v': String(o.value) }, o.label);
+      bt.addEventListener('click', () => b.set(o.value));
+      bt.addEventListener('keydown', (e) => {
+        const i = d.options.indexOf(o);
+        const j = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? i - 1 : null;
+        if (j === null) return;
+        e.preventDefault();
+        const k = (j + d.options.length) % d.options.length;
+        b.set(d.options[k].value); btns[k].focus();
+      });
+      return bt;
+    });
+    S.dom.append(group, btns);
+    const kids = d.hideLabel ? [group] : [h('span.rotulo', null, d.label), h('div.resto', null, [group])];
+    const row = h('div.linha', { 'data-path': b.path }, kids);
+    function show() {
+      const v = b.get();
+      btns.forEach((bt, i) => {
+        const on = d.options[i].value === v;
+        bt.setAttribute('aria-checked', on ? 'true' : 'false');
+        bt.tabIndex = on ? 0 : -1;
+      });
+    }
+    return { el: row, update: show };
+  }
+
+  function select(b) {
+    const d = b.decl, id = 'c' + (++uid);
+    const label = h('label.rotulo', { for: id }, d.label);
+    const sel = h('select.lista', { id });
+    let groupEl = null, lastGroup = null;
+    for (const o of d.options) {
+      const opt = h('option', { value: String(o.value) }, o.label);
+      if (o.group) {
+        if (o.group !== lastGroup) { groupEl = h('optgroup', { label: o.group }); sel.appendChild(groupEl); lastGroup = o.group; }
+        groupEl.appendChild(opt);
+      } else { sel.appendChild(opt); lastGroup = null; }
+    }
+    sel.addEventListener('change', () => {
+      const o = d.options.find((x) => String(x.value) === sel.value);
+      if (o) b.set(o.value);
+    });
+    const row = h('div.linha', { 'data-path': b.path }, [label, h('div.resto', null, [sel])]);
+    return { el: row, update: () => { if (sel.value !== String(b.get())) sel.value = String(b.get()); } };
+  }
+
+  function forDecl(b) {
+    const d = b.decl;
+    if (d.type === 'num' || d.type === 'int') return slider(b);
+    if (d.type === 'bool') return toggle(b);
+    if (d.type === 'enum') return d.ui === 'segmented' ? segmented(b) : select(b);
+    return null;
+  }
+
+  S.controls = { slider, toggle, segmented, select, forDecl, snap };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/ui/panels.js ---
+// ui/panels.js — seções recolhíveis geradas a partir das declarações (S.project.sections + registro).
+// Componentes especiais (Fonte, Exportar, Níveis…) se registram em S.ui.components[nome] = (ctx) → { el, update }.
+(function (S) {
+  'use strict';
+  const { h } = S.dom;
+  const P = S.params;
+  const app = () => S.app;
+
+  // Liga um parâmetro do projeto a um controle.
+  function bind(path, decl, extra) {
+    const a = app();
+    return Object.assign({
+      decl, path,
+      get: () => P.get(a.project, path),
+      live: () => (a.frameState ? P.get(a.frameState, path) : undefined),
+      set: (v, gesture) => a.dispatch({ type: 'set', path, value: v, gesture, label: decl.label }),
+      disabled: decl.disabledWhen ? () => (decl.disabledWhen(a.project) ? decl.disabledWhy || 'Indisponível' : null) : null,
+      onLabel: decl.live && S.ui.liveMenu ? (anchor) => S.ui.liveMenu.open(anchor, path, decl) : null
+    }, extra || {});
+  }
+
+  // Parâmetros de um estágio do registro (ex.: Serpentina do método atual). Recria quando o estágio muda.
+  function stageParams(kind, basePath, idPath) {
+    const box = h('div');
+    let built = null, controls = [];
+    function rebuild() {
+      const id = P.get(app().project, idPath);
+      if (id === built) return;
+      built = id;
+      S.dom.clear(box);
+      const e = S.registry.get(kind, id);
+      controls = (e ? e.params : []).map((d) => S.controls.forDecl(bind(basePath + '.' + d.id, d))).filter(Boolean);
+      controls.forEach((c) => box.appendChild(c.el));
+    }
+    rebuild();
+    return { el: box, update: () => { rebuild(); controls.forEach((c) => c.update()); }, controls: () => controls };
+  }
+
+  function buildItem(it) {
+    if (it.path) {
+      const extra = {};
+      if (it.path === 'grid.rows') extra.display = () => { const s = app().pipeline && app().pipeline.lastSize; return s ? s.rows : 0; };
+      return S.controls.forDecl(bind(it.path, it, extra));
+    }
+    if (it.ui === 'stageParams') return stageParams(it.kind, it.kind + '.params', it.kind + '.algo');
+    const comp = S.ui.components[it.ui];
+    return comp ? comp(it) : null;
+  }
+
+  function section(sec) {
+    const id = 'sec-' + sec.id;
+    const btn = h('button.secao-btn', { type: 'button', 'aria-expanded': 'false', 'aria-controls': id }, [
+      h('span', null, sec.label), h('span.seta', { 'aria-hidden': 'true' }, '▾')]);
+    const lines = h('div.linhas');
+    const body = h('div.secao-corpo', { id, hidden: true }, [h('div', null, [lines])]);
+    const el = h('section.secao', { 'data-secao': sec.id }, [h('h2', null, [btn]), body]);
+    const items = sec.items.map(buildItem).filter(Boolean);
+    items.forEach((c) => lines.appendChild(c.el));
+    btn.addEventListener('click', () => {
+      const open = !app().project.ui.open[sec.id];
+      app().dispatch({ type: 'ui', path: 'ui.open.' + sec.id, value: open });
+    });
+    function update(all) {
+      const open = !!app().project.ui.open[sec.id];
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) body.removeAttribute('hidden'); else body.setAttribute('hidden', '');
+      if (all || open) items.forEach((c) => c.update());
+    }
+    return { el, update, empty: items.length === 0, items };
+  }
+
+  // Monta as seções nas colunas. Devolve { update(all) }.
+  function mount(left, right) {
+    let built = [];
+    function build() {
+      S.dom.clear(left); S.dom.clear(right);
+      built = S.project.sections().map((sec) => {
+        const s = section(sec);
+        if (!s.empty) (sec.side === 'right' ? right : left).appendChild(s.el);
+        return s;
+      });
+    }
+    build();
+    let sig = S.project.sections();
+    return {
+      update(all) {
+        if (S.project.sections() !== sig) { sig = S.project.sections(); build(); }
+        built.forEach((s) => s.update(all));
+      }
+    };
+  }
+
+  S.ui = S.ui || {};
+  S.ui.components = S.ui.components || {};
+  S.ui.panels = { mount, bind, stageParams };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/ui/source.js ---
+// ui/source.js — seção Fonte: mostra a fonte atual e os botões de troca (doc 07: Imagem · Vídeo · Câmera · Texto ·
+// Mapa de pixel · Abrir arquivo). Os botões de abrir chegam com o #006; Texto e Mapa de pixel, na 0.5.
+(function (S) {
+  'use strict';
+  const { h } = S.dom;
+  S.ui.components.source = function () {
+    const a = S.app;
+    const atual = h('div.ajuda');
+    const botoes = h('div.botoes');
+    const el = h('div', null, [atual, botoes]);
+    const extra = [];   // pedidos seguintes acrescentam botões por S.ui.sourceButtons
+    for (const make of S.ui.sourceButtons || []) { const b = make(); if (b) { extra.push(b); botoes.appendChild(b.el); } }
+    function update() {
+      const p = a.project;
+      const e = S.registry.get('source', p.source.type);
+      atual.textContent = 'Agora: ' + (p.source.type === 'demo' ? 'demo' : ((e ? e.label : '') + (p.source.name ? ' · ' + p.source.name : '')));
+      extra.forEach((b) => b.update && b.update());
+    }
+    return { el, update };
+  };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/ui/shell.js ---
+// ui/shell.js — a casca (doc 08 §4): topo fixo, colunas, palco com o canvas, faixa do Sinal, timeline,
+// barra de status, avisos em bloco invertido (região aria-live) e abas Entrada/Saída no tablet.
+(function (S) {
+  'use strict';
+  const { h, icon, mod } = S.dom;
+  const app = () => S.app;
+
+  function fmtTime(t) {
+    const m = Math.floor(t / 60), s = t - m * 60;
+    return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1).replace('.', ',');
+  }
+
+  function build(root, opts) {
+    const a = app();
+    const V = S.config.VERSION;
+
+    // ---- topo ----
+    const undo = h('button.btn.icone', { type: 'button', 'aria-label': `Desfazer (${mod}+Z)`, title: `Desfazer (${mod}+Z)` }, [icon('undo')]);
+    const redo = h('button.btn.icone', { type: 'button', 'aria-label': `Refazer (Shift+${mod}+Z)`, title: `Refazer (Shift+${mod}+Z)` }, [icon('redo')]);
+    undo.addEventListener('click', () => a.dispatch({ type: 'undo' }));
+    redo.addEventListener('click', () => a.dispatch({ type: 'redo' }));
+    const openP = h('button.btn', { type: 'button', disabled: true, title: 'Chega na versão 0.6' }, 'Abrir projeto');
+    const saveP = h('button.btn', { type: 'button', disabled: true, title: 'Chega na versão 0.6' }, 'Salvar projeto');
+    const status = h('div.status', { role: 'status', 'aria-live': 'off' });
+    const themeBtn = h('button.btn.icone', { type: 'button' }, [icon('theme')]);
+    const setThemeLabel = () => {
+      const txt = S.theme.current === 'escuro' ? 'Tema claro' : 'Tema escuro';   // diz para onde vai (doc 07)
+      themeBtn.setAttribute('aria-label', txt); themeBtn.title = txt;
+    };
+    themeBtn.addEventListener('click', () => { S.theme.toggle(); setThemeLabel(); a.invalidate(); });
+    setThemeLabel();
+    const topo = h('header.topo', null, [
+      h('div.marca', { 'aria-label': `SINAL, versão ${V}`, role: 'img' }, [icon('logo'), h('span', { 'aria-hidden': 'true' }, 'SINAL')]),
+      h('div.grupo', null, [undo, redo]),
+      h('div.grupo.projeto', null, [openP, saveP]),
+      status, themeBtn
+    ]);
+
+    // ---- abas (tablet) ----
+    const tabIn = h('button.btn', { type: 'button', role: 'tab', 'aria-selected': 'true' }, 'Entrada');
+    const tabOut = h('button.btn', { type: 'button', role: 'tab', 'aria-selected': 'false' }, 'Saída');
+    const abas = h('div.abas', { role: 'tablist', 'aria-label': 'Painéis' }, [tabIn, tabOut]);
+
+    // ---- colunas ----
+    const esq = h('aside.coluna.esq', { 'aria-label': 'Entrada' });
+    const dir = h('aside.coluna.dir', { 'aria-label': 'Saída' });
+
+    // ---- centro ----
+    const canvas = h('canvas', { tabindex: 0, role: 'img', 'aria-label': 'Prévia' });
+    const dbg = h('div.depurar', { hidden: true });
+    const avisos = h('div.avisos', { role: 'status', 'aria-live': 'polite' });
+    const alerta = h('div.sr', { role: 'alert', 'aria-live': 'assertive' });
+    const progresso = h('div.progresso', { hidden: true });
+    const palco = h('div.palco', { 'data-frase': 'Solte para usar como fonte' }, [canvas, dbg, avisos, alerta, progresso]);
+    const faixa = h('div.faixa', { 'aria-label': 'Sinal' });
+    const play = h('button.btn', { type: 'button' });
+    const restart = h('button.btn', { type: 'button' }, [icon('restart'), 'Reiniciar']);
+    const tempo = h('span.tempo', { 'aria-live': 'off' }, '0:00,0');
+    play.addEventListener('click', () => a.dispatch({ type: 'toggle' }));
+    restart.addEventListener('click', () => a.dispatch({ type: 'restart' }));
+    const timeline = h('div.timeline', { 'aria-label': 'Timeline' }, [play, restart, tempo]);
+    const centro = h('main.centro', null, [palco, faixa, timeline]);
+
+    const casca = h('div.casca', { 'data-aba': 'entrada' }, [topo, abas, esq, centro, dir]);
+    S.dom.clear(root).appendChild(casca);
+    const setTab = (t) => {
+      casca.setAttribute('data-aba', t);
+      tabIn.setAttribute('aria-selected', t === 'entrada' ? 'true' : 'false');
+      tabOut.setAttribute('aria-selected', t === 'saida' ? 'true' : 'false');
+    };
+    tabIn.addEventListener('click', () => setTab('entrada'));
+    tabOut.addEventListener('click', () => setTab('saida'));
+
+    // ---- transporte ----
+    function showTransport() {
+      const p = a.clock.playing;
+      S.dom.clear(play);
+      S.dom.append(play, [icon(p ? 'pause' : 'play'), p ? 'Pausar' : 'Tocar']);
+      play.classList.toggle('destaque', !p && opts.reducedMotion && a.clock.t === 0);
+    }
+    showTransport();
+
+    // ---- canvas que encaixa no palco mantendo a proporção ----
+    let lastFit = '';
+    function fit() {
+      const size = a.pipeline && a.pipeline.lastSize;
+      if (!size) return;
+      const pw = palco.clientWidth - 16, ph = palco.clientHeight - 16;
+      if (pw <= 0 || ph <= 0) return;
+      const k = size.ratio;
+      let w = pw, hh = pw / k;
+      if (hh > ph) { hh = ph; w = ph * k; }
+      w = Math.max(1, Math.floor(w)); hh = Math.max(1, Math.floor(hh));
+      const dpr = Math.min(3, window.devicePixelRatio || 1);
+      const key = w + 'x' + hh + '@' + dpr;
+      if (key === lastFit) return;
+      lastFit = key;
+      canvas.style.width = w + 'px'; canvas.style.height = hh + 'px';
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(hh * dpr);
+      a.invalidate();
+    }
+    if (window.ResizeObserver) new ResizeObserver(() => { lastFit = ''; fit(); }).observe(palco);
+    window.addEventListener('resize', () => { lastFit = ''; fit(); });
+
+    // ---- avisos (doc 08 §6: bloco invertido, some em 6 s; erro que bloqueia fica até fechar) ----
+    const live = [];
+    function notice(n) {
+      const el = h('div.aviso', { role: n.error ? 'alert' : null });
+      el.appendChild(h('span', null, n.text));
+      for (const act of n.actions || []) {
+        const b = h('button.btn', { type: 'button' }, act.label);
+        b.addEventListener('click', () => { act.fn(); close(); });
+        el.appendChild(b);
+      }
+      if (n.sticky || n.error) {
+        const x = h('button.btn', { type: 'button', 'aria-label': 'Fechar aviso' }, 'Fechar');
+        x.addEventListener('click', () => close());
+        el.appendChild(x);
+      }
+      if (n.id) { const old = live.find((o) => o.id === n.id); if (old) old.close(); }
+      avisos.appendChild(el);
+      if (n.error) alerta.textContent = n.text;
+      while (avisos.children.length > 3) avisos.removeChild(avisos.firstChild);
+      let tm = 0;
+      const rec = { id: n.id, el, close };
+      function close() { clearTimeout(tm); if (el.parentNode) el.parentNode.removeChild(el); const i = live.indexOf(rec); if (i >= 0) live.splice(i, 1); }
+      if (!n.sticky && !n.error) tm = setTimeout(close, n.ms || S.config.NOTICE_MS);
+      live.push(rec);
+      return rec;
+    }
+    function closeLatest() { const r = live[live.length - 1]; if (r) { r.close(); return true; } return false; }
+
+    // ---- status e descrição do canvas ----
+    let lastStatus = 0;
+    function updateStatus(force) {
+      const now = performance.now();
+      if (!force && now - lastStatus < 250) return;
+      lastStatus = now;
+      const s = a.pipeline && a.pipeline.lastSize;
+      if (!s) return;
+      const fps = Math.round(a.fps || 0);
+      const extra = S.ui.statusExtra ? S.ui.statusExtra() : '';
+      status.textContent = `${s.exportW}×${s.exportH} · ${s.cols}×${s.rows} · ${fps} fps${extra ? ' · ' + extra : ''} · v${V}`;
+      status.setAttribute('aria-label', `Canvas ${s.exportW} por ${s.exportH}, grade ${s.cols} por ${s.rows}, ${fps} quadros por segundo`);
+      const p = a.project;
+      const src = p.source.type === 'demo' ? 'demo' : (S.registry.get('source', p.source.type) || {}).label + (p.source.name ? ' ' + p.source.name : '');
+      const algo = (S.registry.get('dither', p.dither.algo) || {}).label || '';
+      canvas.setAttribute('aria-label', `Prévia: ${src}, ${s.cols}×${s.rows} células, ${algo}`);
+      tempo.textContent = fmtTime(a.clock.t);
+      undo.disabled = !a.history.canUndo();
+      redo.disabled = !a.history.canRedo();
+      dbg.hidden = !a.debug;
+      if (a.debug) dbg.textContent = a.debugText || '';
+    }
+
+    return { casca, topo, esq, dir, palco, canvas, faixa, timeline, status, fit, notice, closeLatest, updateStatus,
+      showTransport, progresso, setThemeLabel };
+  }
+
+  S.ui.shell = { build, fmtTime };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/ui/keys.js ---
+// ui/keys.js — atalhos (doc 07 "Atalhos", doc 10 §7). Só valem fora de campos de texto.
+// Espaço tocar/pausar · Ctrl/Cmd+Z desfazer · Shift+Ctrl/Cmd+Z refazer · Esc fecha a coisa mais recente.
+(function (S) {
+  'use strict';
+  const handlers = [];   // pedidos seguintes acrescentam atalhos: S.ui.keys.add((e) => true se tratou)
+
+  function typing(el) {
+    if (!el) return false;
+    const t = el.tagName;
+    return t === 'TEXTAREA' || t === 'SELECT' || (t === 'INPUT' && !['checkbox', 'radio', 'button'].includes(el.type)) || el.isContentEditable;
+  }
+  function nativeSpace(el) {
+    if (!el) return false;
+    const r = el.getAttribute && el.getAttribute('role');
+    return el.tagName === 'BUTTON' || el.tagName === 'A' || r === 'switch' || r === 'radio' || r === 'tab';
+  }
+
+  function install(shell) {
+    const a = S.app;
+    document.addEventListener('keydown', (e) => {
+      const el = document.activeElement;
+      const ctrl = e.ctrlKey || e.metaKey;
+      if (ctrl && !e.altKey && (e.key === 'z' || e.key === 'Z')) {
+        if (typing(el)) return;   // dentro de um campo, o desfazer é o do texto
+        e.preventDefault();
+        a.dispatch({ type: e.shiftKey ? 'redo' : 'undo' });
+        return;
+      }
+      if (ctrl && !e.altKey && (e.key === 'y' || e.key === 'Y') && !typing(el)) { e.preventDefault(); a.dispatch({ type: 'redo' }); return; }
+      if (e.key === 'Escape') {
+        if (S.ui.escape && S.ui.escape()) { e.preventDefault(); return; }
+        if (shell.closeLatest()) e.preventDefault();
+        return;
+      }
+      if (typing(el)) return;
+      for (const fn of handlers) if (fn(e)) { e.preventDefault(); return; }
+      if (e.key === ' ' && !ctrl && !nativeSpace(el)) { e.preventDefault(); a.dispatch({ type: 'toggle' }); }
+    });
+  }
+
+  S.ui.keys = { install, add: (fn) => handlers.push(fn), typing };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/ui/index.js ---
+// ui/index.js — monta a interface e liga os eventos do app. A UI só usa app.dispatch e app.getState.
+(function (S) {
+  'use strict';
+  const ui = S.ui;
+
+  ui.mount = function (root, opts) {
+    opts = opts || {};
+    const a = S.app;
+    S.theme.init();
+    const shell = ui.shell.build(root, opts);
+    ui.shellRef = shell;
+    ui.notice = shell.notice;
+    a.attachCanvas(shell.canvas);
+    const panels = ui.panels.mount(shell.esq, shell.dir);
+    ui.panelsRef = panels;
+    if (ui.strip) ui.strip.mount(shell.faixa);
+    for (const fn of ui.onMount || []) fn(shell);
+    ui.keys.install(shell);
+
+    S.theme.ink(a.project.ink.ink);
+    panels.update(true);
+
+    a.subscribe((type, data) => {
+      if (type === 'project') {
+        S.theme.ink(a.project.ink.ink);
+        panels.update(false);
+        shell.updateStatus(true);
+      } else if (type === 'frame') {
+        shell.fit();
+        shell.updateStatus(false);
+        if (ui.onFrame) ui.onFrame(data);
+        // controles em movimento acompanham o quadro
+        if (data && data.moving) panels.update(false);
+      } else if (type === 'transport') {
+        shell.showTransport();
+      } else if (type === 'notice') {
+        shell.notice(data);
+      }
+    });
+
+    // Primeira abertura (doc 07): some ao primeiro gesto.
+    const hint = shell.notice({ text: 'Arraste uma imagem, um vídeo ou uma fonte para o canvas. O Sinal leva a forma de sólida a pontos.', sticky: true, id: 'primeira' });
+    const gone = () => { hint.close(); window.removeEventListener('pointerdown', gone, true); window.removeEventListener('keydown', gone, true); };
+    window.addEventListener('pointerdown', gone, true);
+    window.addEventListener('keydown', gone, true);
+  };
 })(window.SINAL = window.SINAL || {});
 
 </script>

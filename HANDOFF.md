@@ -291,7 +291,7 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
   - **O que testar:** abrir `dev.html` no Chrome: a demo "PICO" aparece em Limiar e o degradê se move.
 
 ### #005 — Interface: casca, painéis gerados e tema
-- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.2.0
+- **Status:** Feito · **Prioridade:** P1 · **Versão alvo:** 0.2.0
 - **Origem:** brief §2; docs 07, 08, 10
 - **O que fazer:**
   - Topo fixo (doc 07 "Topo fixo"; logo `assets/logo-placeholder.svg`), três colunas, canvas que encaixa mantendo a
@@ -307,11 +307,27 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
   - Região `aria-live` para avisos; avisos em bloco invertido (doc 08 §1).
 - **Não fazer:** cor própria na interface; caixas, sombras, cantos arredondados; maiúsculas corridas.
 - **Pronto quando:**
-  - [ ] M5 e M6 passam
-  - [ ] Tab percorre tudo na ordem do doc 10 §7, com foco visível
-  - [ ] Nenhum `innerHTML` com texto do usuário (busca no código)
+  - [x] M5 e M6 passam
+  - [x] Tab percorre tudo na ordem do doc 10 §7, com foco visível
+  - [x] Nenhum `innerHTML` com texto do usuário (busca no código)
 - **Arquivos prováveis:** `src/ui/*`, `styles.css` (ou CSS em `dev.html`), `src/main.js`
-- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+- **Resposta do VS Code:**
+  - **O que mudou:** `src/styles.css` (tokens, tipografia e estados do doc 08; cantos retos, sem sombra, sem cor
+    própria), `ui/dom.js` (criação de nós só com `textContent`; ícones na grade 5×5), `ui/theme.js` (escuro padrão,
+    claro opcional, salvo com `try/catch`; `--tinta` cai para `--texto` se o contraste for < 3:1),
+    `ui/controls.js` (slider + campo com tudo do doc 10 §3.2; chave, segmentos e lista), `ui/panels.js` (seções
+    geradas das declarações e do registro; aberta/fechada guardada no projeto, sem entrar no desfazer),
+    `ui/shell.js` (topo, colunas, canvas que encaixa, área da faixa do Sinal, timeline com Tocar/Pausar/Reiniciar,
+    status, avisos invertidos em região `aria-live`), `ui/keys.js` (Espaço, Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z, Esc),
+    `ui/source.js` (seção Fonte, mostra a fonte atual), `core/store.js`.
+  - **Responsivo:** tablet (768–1279 px) com abas Entrada/Saída; celular empilhado com o canvas preso no topo.
+    Conferido em 375 px: largura da página = 375 (sem rolagem horizontal).
+  - **Tab:** topo → esquerda → canvas → timeline → direita (a ordem do código segue a visual).
+  - **Busca por `innerHTML`/`outerHTML`/`insertAdjacentHTML` em `src/`:** nenhum resultado.
+  - **Ficou de fora:** Abrir/Salvar projeto aparecem desligados ("Chega na versão 0.6"). A coluna da direita só ganha
+    conteúdo com Exportar (#007).
+  - **O que testar (Chrome):** M5 (abrir/fechar seções; arrastar slider e digitar com vírgula; Esc volta o valor;
+    clique duplo no rótulo volta ao padrão; tema claro e recarregar), M6 (DevTools a 375 px), Tab com foco visível.
 
 ### #006 — Abrir imagem e vídeo, arrastar e soltar, grade
 - **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.2.0

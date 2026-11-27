@@ -195,3 +195,16 @@ não for Fixo; o rótulo do controle ganha o sinal **~** antes ("~ Contraste").
 | G · F | Guias · tela cheia (na saída para o tubo) |
 
 No Mac, Cmd no lugar de Ctrl; a ajuda mostra a tecla certa para o sistema.
+
+## Rótulos acrescentados na produção (0.2–0.4)
+
+Textos que a produção precisou e que não estavam acima. Mesmas regras de escrita.
+
+| Onde | Texto | Pedido |
+| --- | --- | --- |
+| Grade, leitor de tela do grupo Regular/Hexagonal | Tipo de grade | #005 |
+| Fonte, primeira linha da seção | Agora: demo · Agora: Imagem · gato.jpg | #005 |
+| Botão desligado (dica) | Chega na versão 0.6 | #005 |
+| Linhas com Automático ligado (dica) | Desligue Automático para escolher as linhas | #005 |
+| Aviso com botão de fechar | Fechar · leitor de tela: "Fechar aviso" | #005 |
+| Abas do tablet, leitor de tela | Painéis | #005 |
