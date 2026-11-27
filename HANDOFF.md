@@ -255,7 +255,7 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
   - **O que testar:** no console do `dev.html`, `SINAL.app.project`, `SINAL.app.clock`, `SINAL.app.history`.
 
 ### #004 — Pipeline, demo e Limiar
-- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.2.0
+- **Status:** Feito · **Prioridade:** P1 · **Versão alvo:** 0.2.0
 - **Origem:** doc 05 §c; brief §4–5
 - **O que fazer:**
   - `render/sample.js` (canvas pequeno reutilizado), `render/adjust.js` (brilho, contraste, gama, viés, inverter),
@@ -266,11 +266,29 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
     leve para a demo nunca parecer parada.
   - Modo de depuração `SINAL.app.debug = true` mostrando o custo dos passos 1–7 e 8.
 - **Pronto quando:**
-  - [ ] L8 passa; L9 na parte do Limiar (Sinal entra no #010)
-  - [ ] D1 ≥ 55 fps e D2 ≥ 24 fps (ou aviso de grade densa), com números na resposta
-  - [ ] Imagem parada sem movimento: nenhum estágio recalcula entre quadros (conferir no modo de depuração)
+  - [x] L8 passa; L9 na parte do Limiar (Sinal entra no #010)
+  - [x] D1 ≥ 55 fps e D2 ≥ 24 fps (ou aviso de grade densa), com números na resposta
+  - [x] Imagem parada sem movimento: nenhum estágio recalcula entre quadros (conferir no modo de depuração)
 - **Arquivos prováveis:** `src/render/*`, `src/sources/demo.js`
-- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+- **Resposta do VS Code:**
+  - **O que mudou:** `render/sample.js` (canvas pequeno reutilizado, luminância Rec. 709), `render/adjust.js`
+    (brilho → contraste → gama → inverter → viés), `render/dither/base.js` + `threshold.js` (Limiar, L níveis),
+    `render/drawlist.js`, `render/layout.js` (regular, hexagonal, dispersão por `hash(semente,i,j)`),
+    `render/modules/square.js`, `render/canvas2d.js` (lote por nível + sprites em LRU), `render/pipeline.js` (cache
+    por estágio com a chave do doc 05 §c; o estágio 8 só redesenha se algo mudou), `sources/demo.js` (degradê que gira
+    e respira + "PICO").
+  - **Caminho rápido (ADR-005):** com módulo quadrado cheio (sem espaçamento, dispersão, hexágono nem escala), a grade
+    é pintada pixel a pixel numa imagem cols×linhas e ampliada sem suavizar. Sem ele, 400×400 quase todo aceso dava
+    174 ms por quadro neste PC (Edge sem GPU); com ele, 10 ms.
+  - **Medidas** (Edge sem janela e sem GPU, pior caso: todos os estágios recalculando a cada quadro):
+    - D1 demo 120 colunas: **2,8 ms/quadro → 60 fps** (alvo ≥ 55).
+    - D2 400×400 na demo: **8,3 ms → 60 fps**; 400×400 com 135 mil módulos acesos: **10,3 ms → 60 fps** (alvo ≥ 24).
+  - **Imagem parada:** conferido no navegador. Com a reprodução pausada, os contadores de recálculo
+    (`SINAL.app.pipeline.counts`) ficam iguais por 1,5 s: nenhum estágio recalcula e nada é redesenhado.
+  - **Depuração:** `SINAL.app.debug = true` mostra o custo dos passos 1–7 e 8 (no console até o #005; depois, sobre o
+    canvas).
+  - **Testes:** L8, L9 (parte do Limiar), quantização e layout → 15 passaram.
+  - **O que testar:** abrir `dev.html` no Chrome: a demo "PICO" aparece em Limiar e o degradê se move.
 
 ### #005 — Interface: casca, painéis gerados e tema
 - **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.2.0

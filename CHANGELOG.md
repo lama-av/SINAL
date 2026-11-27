@@ -17,6 +17,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - `HANDOFF.md` e `CLAUDE.md` apontam para os quatro documentos.
 - Base do código: `dev.html`, `src/config.js` (versão 0.2.0), utilitários (`prng`, `ease`, `noise`, `lru`), testes L1–L4 e verificação automática no navegador (#002).
 - Núcleo: registro de estágios, parâmetros declarados, parâmetro vivo (formato completo), relógio único, estado do quadro congelado, projeto do esquema 1 e desfazer/refazer com gesto agrupado (#003).
+- Cadeia de render com cache por estágio, demo inicial (degradê + "PICO"), Limiar, módulo Quadrado, caminho rápido para quadrados cheios e modo de depuração (#004).
 
 ### Mudado
 - **Produção liberada:** pedidos #002–#017 (0.2.0 → 0.4.0) no `HANDOFF.md`, com parada no #017.

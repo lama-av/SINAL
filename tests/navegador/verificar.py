@@ -6,7 +6,7 @@
 #   - o resultado de expressões JavaScript (--eval), e uma captura de tela (--shot).
 # Uso:
 #   python tests/navegador/verificar.py index.html [--wait 3000] [--size 1440,900] [--shot c.png]
-#          [--eval "expressão JS"]... [--mobile]
+#          [--eval "expressão JS"]... [--evalfile arquivo.js]... [--mobile]
 import base64, json, os, pathlib, random, socket, struct, subprocess, sys, tempfile, time, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -92,7 +92,7 @@ def main():
     page = a[0]
     def opt(k, d=None):
         return a[a.index(k) + 1] if k in a else d
-    evals = [a[i + 1] for i, x in enumerate(a) if x == '--eval']
+    evals = [a[i + 1] if x == '--eval' else (ROOT / a[i + 1]).read_text(encoding='utf-8') for i, x in enumerate(a) if x in ('--eval', '--evalfile')]
     wait = int(opt('--wait', '3000')) / 1000
     w, h = map(int, opt('--size', '1440,900').split(','))
     if '--mobile' in a: w, h = 375, 812

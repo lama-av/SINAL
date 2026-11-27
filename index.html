@@ -7,6 +7,7 @@
 <!-- Montado por tools/montar.py. Não edite: edite src/ e dev.html. -->
 </head>
 <body>
+<div id="app"></div>
 <!-- Scripts na ordem do doc 05 §a: config → util → core → render → sources → io → app → ui → main -->
 <script>
 // --- src/config.js ---
@@ -927,6 +928,595 @@
 
 </script>
 <script>
+// --- src/render/sample.js ---
+// render/sample.js — amostragem na resolução da grade (decisão 10): um canvas pequeno, reutilizado,
+// do tamanho colunas × linhas. A fonte desenha nele e sai um Float32Array de tons 0–1 (um por célula).
+(function (S) {
+  'use strict';
+  let canvas = null, ctx = null;
+
+  function ensure(cols, rows) {
+    if (!canvas) {
+      canvas = document.createElement('canvas');
+      ctx = canvas.getContext('2d', { willReadFrequently: true });
+    }
+    if (canvas.width !== cols || canvas.height !== rows) { canvas.width = cols; canvas.height = rows; }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, cols, rows);
+    return ctx;
+  }
+
+  // Lê o canvas pequeno e devolve a luminância (Rec. 709) de cada célula; transparente conta como preto.
+  function read(cols, rows, out) {
+    const n = cols * rows;
+    if (!out || out.length !== n) out = new Float32Array(n);
+    const d = ctx.getImageData(0, 0, cols, rows).data;
+    for (let i = 0, j = 0; i < n; i++, j += 4) {
+      out[i] = (0.2126 * d[j] + 0.7152 * d[j + 1] + 0.0722 * d[j + 2]) / 255;
+    }
+    return out;
+  }
+
+  // Desenha `el` (imagem, vídeo, canvas) cobrindo cols×rows, centralizado, mantendo a proporção (cover).
+  function drawCover(c, el, sw, sh, w, h) {
+    if (!sw || !sh) return;
+    const s = Math.max(w / sw, h / sh);
+    const dw = sw * s, dh = sh * s;
+    c.drawImage(el, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  }
+
+  // Atalho: desenha uma mídia em cover e lê os tons.
+  function fromMedia(el, sw, sh, cols, rows, out) {
+    const c = ensure(cols, rows);
+    drawCover(c, el, sw, sh, cols, rows);
+    return read(cols, rows, out);
+  }
+
+  S.sample = { ensure, read, drawCover, fromMedia };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/render/adjust.js ---
+// render/adjust.js — ajustes de tom sobre a grade: brilho, contraste, gama, inverter, viés.
+// Ordem: brilho → contraste → gama → inverter → viés. Tudo entre 0 e 1 no fim.
+(function (S) {
+  'use strict';
+  function contrastFactor(c) { return c >= 0 ? 1 / Math.max(0.01, 1 - c) : 1 + c; }
+
+  function one(v, p, k, ig) {
+    v += p.brightness;
+    v = (v - 0.5) * k + 0.5;
+    v = v < 0 ? 0 : v > 1 ? 1 : v;
+    if (ig !== 1) v = Math.pow(v, ig);
+    if (p.invert) v = 1 - v;
+    v += p.bias;
+    return v < 0 ? 0 : v > 1 ? 1 : v;
+  }
+
+  // tone (entrada) → out (pode ser o mesmo array). p = { brightness, contrast, gamma, bias, invert }.
+  function apply(tone, out, p) {
+    const n = tone.length;
+    if (!out || out.length !== n) out = new Float32Array(n);
+    const k = contrastFactor(p.contrast), ig = 1 / p.gamma;
+    for (let i = 0; i < n; i++) out[i] = one(tone[i], p, k, ig);
+    return out;
+  }
+
+  function single(v, p) { return one(v, p, contrastFactor(p.contrast), 1 / p.gamma); }
+
+  S.adjust = { apply, single, contrastFactor };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/render/dither/base.js ---
+// render/dither/base.js — peças comuns a todos os métodos de dithering.
+// Um método recebe tons (Float32Array 0–1) e preenche níveis (Uint8Array 0…L−1). Nível 0 = apagado.
+(function (S) {
+  'use strict';
+  // Quantiza um tom em L níveis; empate (meio exato) fica no nível de baixo.
+  function quantize(v, L) {
+    const q = Math.ceil(v * (L - 1) - 0.5);
+    return q < 0 ? 0 : q > L - 1 ? L - 1 : q;
+  }
+  // Escala padrão (1 = módulo inteiro). Só o Meio-tom muda.
+  function fillScale(scale, v) { if (scale) scale.fill(v === undefined ? 1 : v); }
+  S.ditherBase = { quantize, fillScale };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/render/dither/threshold.js ---
+// render/dither/threshold.js — Limiar: cada célula acende se o tom passa do meio (doc 07: "Limiar").
+(function (S) {
+  'use strict';
+  const { quantize, fillScale } = S.ditherBase;
+  S.registry.add({
+    kind: 'dither', id: 'threshold', label: 'Limiar', group: '', since: '0.2.0',
+    params: [],
+    run(tone, out, o) {
+      const L = o.levels;
+      for (let i = 0; i < tone.length; i++) out[i] = quantize(tone[i], L);
+      fillScale(o.scale);
+    }
+  });
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/render/drawlist.js ---
+// render/drawlist.js — a lista de desenho: o contrato entre "calcular" e "desenhar" (doc 05 §c).
+// Uma linha por módulo, em unidades de célula (a célula mede 1). Canvas, PNG, SVG e tubo leem a mesma lista.
+(function (S) {
+  'use strict';
+  function create(cap) {
+    const l = { n: 0, cap: 0, cols: 0, rows: 0 };
+    ensure(l, cap || 1024);
+    return l;
+  }
+  function ensure(l, cap) {
+    if (cap <= l.cap) return l;
+    l.cap = cap;
+    l.x = new Float32Array(cap);      // centro x
+    l.y = new Float32Array(cap);      // centro y
+    l.w = new Float32Array(cap);      // largura
+    l.h = new Float32Array(cap);      // altura
+    l.rot = new Float32Array(cap);    // rotação em radianos
+    l.level = new Uint8Array(cap);    // nível de tom (escolhe módulo e cor)
+    l.tone = new Float32Array(cap);   // tom da célula (módulos que variam com o tom)
+    return l;
+  }
+  S.drawlist = { create, ensure };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/render/layout.js ---
+// render/layout.js — geometria da grade → lista de desenho. Regular ou hexagonal (linhas ímpares deslocadas
+// meia célula), dispersão fixa por célula (hash da semente: nunca muda entre quadros), tamanho, espaçamento,
+// sobreposição e escala pelo tom. Blocos da fusão de áreas fortes saem como um módulo grande.
+(function (S) {
+  'use strict';
+  const { hash01 } = S.prng;
+
+  // lv: níveis; tone: tons; scale: escala do método (1 ou o tom no Meio-tom); block: 0 normal, 1 absorvido, B≥2 bloco B×B.
+  function build(list, lv, tone, scale, block, o) {
+    const cols = o.cols, rows = o.rows, n = cols * rows;
+    S.drawlist.ensure(list, n);
+    list.cols = cols; list.rows = rows;
+    const hex = o.kind === 'hex', sc = o.scatter || 0, seed = o.seed >>> 0;
+    const base = (o.size === undefined ? 1 : o.size) * (1 - (o.spacing || 0));
+    const fx = 1 + (o.overlap || 0) + (o.overlapX || 0), fy = 1 + (o.overlap || 0) + (o.overlapY || 0);
+    const smin = o.scaleMin === undefined ? 1 : o.scaleMin, smax = o.scaleMax === undefined ? 1 : o.scaleMax;
+    let k = 0;
+    for (let r = 0, i = 0; r < rows; r++) {
+      const off = hex && (r & 1) ? 0.5 : 0;
+      for (let c = 0; c < cols; c++, i++) {
+        const L = lv[i];
+        if (L === 0) continue;
+        const b = block ? block[i] : 0;
+        if (b === 1) continue;
+        const B = b >= 2 ? b : 1;
+        const t = tone[i];
+        const s = (scale ? scale[i] : 1) * (smin + (smax - smin) * t);
+        const w = B * base * fx * s, h = B * base * fy * s;
+        if (w <= 0 || h <= 0) continue;
+        let x = c + B / 2 + off, y = r + B / 2;
+        if (sc) { x += (hash01(seed, c, r, 101) - 0.5) * sc; y += (hash01(seed, c, r, 202) - 0.5) * sc; }
+        list.x[k] = x; list.y[k] = y; list.w[k] = w; list.h[k] = h;
+        list.rot[k] = 0; list.level[k] = L; list.tone[k] = t;
+        k++;
+      }
+    }
+    list.n = k;
+    return list;
+  }
+
+  S.gridLayout = { build };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/render/modules/square.js ---
+// render/modules/square.js — módulo Quadrado (doc 07). Geometria num quadrado unitário: serve ao canvas e ao SVG.
+(function (S) {
+  'use strict';
+  S.registry.add({
+    kind: 'module', id: 'square', label: 'Quadrado', since: '0.2.0',
+    params: [],
+    fast: 'rect',   // o canvas desenha com retângulos em lote, sem sprite
+    shape() { return { parts: [{ d: 'M0 0H1V1H0Z', fill: 'ink' }] }; }
+  });
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/render/canvas2d.js ---
+// render/canvas2d.js — lista de desenho → canvas 2D (ADR-005). Fundo, depois os módulos agrupados por nível:
+// quadrados em lote (um caminho só por nível), os outros como sprite em cache (um desenho por módulo).
+(function (S) {
+  'use strict';
+  const sprites = S.lru.create(S.config.SPRITE_CACHE_ITEMS, S.config.SPRITE_CACHE_BYTES);
+  let order = new Int32Array(0), counts = new Int32Array(17), starts = new Int32Array(17);
+
+  // Agrupa os índices da lista por nível (contagem): order[starts[L] … starts[L]+counts[L]].
+  function bucket(list) {
+    const n = list.n;
+    if (order.length < n) order = new Int32Array(Math.max(n, order.length * 2));
+    counts.fill(0);
+    for (let k = 0; k < n; k++) counts[list.level[k]]++;
+    let acc = 0;
+    for (let L = 0; L < 17; L++) { starts[L] = acc; acc += counts[L]; }
+    const pos = starts.slice();
+    for (let k = 0; k < n; k++) order[pos[list.level[k]]++] = k;
+  }
+
+  // Sprite de um módulo vetorial (ou imagem) num tamanho em px, já na cor certa.
+  function sprite(key, px, paint) {
+    const k = key + '@' + px;
+    let s = sprites.get(k);
+    if (!s) {
+      s = document.createElement('canvas');
+      s.width = px; s.height = px;
+      paint(s.getContext('2d'), px);
+      sprites.set(k, s, px * px * 4);
+    }
+    return s;
+  }
+
+  function paintShape(shape, color, oneInk) {
+    return (c, px) => {
+      c.setTransform(px, 0, 0, px, 0, 0);
+      for (const part of shape.parts) {
+        c.fillStyle = oneInk || part.fill === 'ink' ? color : part.fill;
+        c.fill(new Path2D(part.d), part.rule || 'nonzero');
+      }
+    };
+  }
+
+  // o = { W, H, cellPx, offX, offY, background, levels: [{ entry, params, color, image, original }], oneInk }
+  function draw(ctx, list, o) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = o.background;
+    ctx.fillRect(0, 0, o.W, o.H);
+    if (!list.n) return;
+    bucket(list);
+    const cp = o.cellPx, ox = o.offX, oy = o.offY;
+    const X = list.x, Y = list.y, Wd = list.w, Hd = list.h, R = list.rot;
+    for (let L = 1; L < 17; L++) {
+      const cnt = counts[L];
+      if (!cnt) continue;
+      const lv = o.levels[L];
+      if (!lv || !lv.entry) continue;
+      const a = starts[L], b = a + cnt;
+      let anyRot = false;
+      for (let j = a; j < b; j++) if (R[order[j]] !== 0) { anyRot = true; break; }
+      if (lv.entry.fast === 'rect' && !anyRot) {
+        ctx.fillStyle = lv.color;
+        ctx.beginPath();
+        for (let j = a; j < b; j++) {
+          const k = order[j], w = Wd[k] * cp, h = Hd[k] * cp;
+          ctx.rect(ox + X[k] * cp - w / 2, oy + Y[k] * cp - h / 2, w, h);
+        }
+        ctx.fill();
+        continue;
+      }
+      // tamanho do sprite: o maior módulo deste nível, em px (limite 512)
+      let maxW = 0;
+      for (let j = a; j < b; j++) { const k = order[j]; const m = Math.max(Wd[k], Hd[k]); if (m > maxW) maxW = m; }
+      const px = Math.max(4, Math.min(512, Math.ceil(maxW * cp)));
+      let img;
+      if (lv.image) img = sprite(lv.imageKey + '|' + lv.color + '|' + (lv.original ? 'o' : 'r'), px, lv.paintImage);
+      else {
+        const shape = lv.entry.shape(lv.params || {});
+        img = sprite(lv.entry.id + '|' + JSON.stringify(lv.params || {}) + '|' + lv.color + '|' + (o.oneInk ? 1 : 0), px,
+          paintShape(shape, lv.color, o.oneInk));
+      }
+      for (let j = a; j < b; j++) {
+        const k = order[j], w = Wd[k] * cp, h = Hd[k] * cp;
+        const cx = ox + X[k] * cp, cy = oy + Y[k] * cp;
+        if (R[k] !== 0) {
+          const cs = Math.cos(R[k]), sn = Math.sin(R[k]);
+          ctx.setTransform(cs, sn, -sn, cs, cx, cy);
+          ctx.drawImage(img, -w / 2, -h / 2, w, h);
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+        } else ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h);
+      }
+    }
+  }
+
+  // Caminho rápido (ADR-005): quadrado que ocupa a célula inteira, sem rotação nem dispersão. Pinta a grade
+  // pixel a pixel numa imagem cols×rows e amplia sem suavizar. Mesmo resultado do desenho célula a célula.
+  let small = null, smallCtx = null, img = null;
+  function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+  function drawGrid(ctx, level, cols, rows, o) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = o.background;
+    ctx.fillRect(0, 0, o.W, o.H);
+    if (!small) { small = document.createElement('canvas'); smallCtx = small.getContext('2d'); }
+    if (small.width !== cols || small.height !== rows) { small.width = cols; small.height = rows; img = null; }
+    if (!img) img = smallCtx.createImageData(cols, rows);
+    const d = img.data;
+    const bg = hexToRgb(o.background);
+    const pal = o.levels.map((lv) => (lv && lv.entry ? hexToRgb(lv.color) : bg));
+    for (let i = 0, j = 0, n = cols * rows; i < n; i++, j += 4) {
+      const c = pal[level[i]] || bg;
+      d[j] = c[0]; d[j + 1] = c[1]; d[j + 2] = c[2]; d[j + 3] = 255;
+    }
+    smallCtx.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(small, o.offX, o.offY, cols * o.cellPx, rows * o.cellPx);
+    ctx.imageSmoothingEnabled = true;
+  }
+
+  S.canvas2d = { draw, drawGrid, sprites, paintShape };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/render/pipeline.js ---
+// render/pipeline.js — encadeia os estágios (doc 05 §c) e guarda a última saída de cada um com a chave dos
+// parâmetros que leu. Se a chave não mudou, o estágio pula. Imagem parada sem movimento = nenhum trabalho.
+//   1 fonte → 2 ajustes → 3 máscara (0.5) → 4 Sinal → 5 dithering → 6 pós → 7 layout → 8 compor
+// A mesma lista de desenho alimenta a prévia, o PNG (e depois SVG, vídeo e tubo).
+(function (S) {
+  'use strict';
+  const J = JSON.stringify;
+
+  function levelSpecs(st, media) {
+    const ink = st.ink.ink;
+    return st.modules.levels.map((lv, i) => {
+      if (i === 0 && lv.module === 'none') return null;
+      // cor do nível ou a tinta (o modo Uma tinta forçado entra com a seção Tinta, na 0.6)
+      const color = lv.color || ink;
+      if (lv.module === 'none') return null;
+      if (String(lv.module).startsWith('upload:') || lv.module === 'upload') {
+        const m = lv.asset && media(lv.asset);
+        if (!m || !m.el) return null;
+        return { entry: { id: 'upload' }, image: true, imageKey: 'img:' + lv.asset, color, original: !!lv.original,
+          paintImage: S.uploadPainter ? S.uploadPainter(m, color, !!lv.original) : null };
+      }
+      const entry = S.registry.get('module', lv.module);
+      return entry ? { entry, params: lv.params, color } : null;
+    });
+  }
+
+  function create(env) {
+    const media = env.media || (() => null);
+    const c = {
+      lastSize: null,
+      st: {},           // cache por estágio: { key, out }
+      list: S.drawlist.create(4096),
+      counts: { sample: 0, adjust: 0, signal: 0, dither: 0, post: 0, layout: 0, compose: 0 }
+    };
+
+    function stage(name, key, fn, stats) {
+      const s = c.st[name] || (c.st[name] = { key: null, out: null });
+      if (s.key === key) { stats.calc[name] = false; return s.out; }
+      const t0 = performance.now();
+      s.out = fn(s.out);
+      s.key = key;
+      stats.ms[name] = performance.now() - t0;
+      stats.calc[name] = true;
+      c.counts[name]++;
+      return s.out;
+    }
+
+    // Estágios 1–7. Devolve a lista de desenho e o tamanho da grade.
+    function compute(st, opts) {
+      opts = opts || {};
+      const stats = { ms: {}, calc: {} };
+      const src = S.registry.get('source', st.source.type) || S.registry.get('source', 'demo');
+      const m = st.source.media ? media(st.source.media) : null;
+      const srcRatio = src && src.ratio ? src.ratio(st, m) : 0.8;
+      const ratio = S.project.aspectRatio(st, srcRatio);
+      let { cols, rows } = S.project.gridSize(st.grid.cols, st.grid.rows, st.grid.auto, ratio);
+      const fullCols = cols, fullRows = rows;
+      const half = !!(opts.gesture && opts.slow);
+      if (half) { cols = Math.max(1, Math.ceil(cols / 2)); rows = Math.max(1, Math.ceil(rows / 2)); }
+      const n = cols * rows;
+      const animated = src && src.animated ? src.animated(st, m) : false;
+
+      const k1 = [st.source.type, st.source.media, J(st.source.params), cols, rows, src && src.key ? src.key(st, m) : '',
+        animated ? st.t : ''].join('|');
+      const tone = stage('sample', k1, (out) => src ? src.sample(cols, rows, st, m, out) : new Float32Array(n), stats);
+
+      const k2 = k1 + '|' + J(st.image);
+      const adj = stage('adjust', k2, (out) => S.adjust.apply(tone, out && out.length === n ? out : null, st.image), stats);
+
+      const k4 = k2 + '|' + J(st.signal);
+      const sig = stage('signal', k4, (out) => {
+        if (!S.signal) return { tone: adj, edge: null };
+        return S.signal.apply(adj, cols, rows, st.signal, out);
+      }, stats);
+
+      const L = Math.max(2, st.modules.levels.length);
+      const algo = S.registry.get('dither', st.dither.algo) || S.registry.get('dither', 'threshold');
+      const k5 = k4 + '|' + algo.id + '|' + J(st.dither.params) + '|' + (st.seed >>> 0) + '|' + L;
+      const dith = stage('dither', k5, (out) => {
+        if (!out || out.level.length !== n) out = { level: new Uint8Array(n), scale: new Float32Array(n) };
+        algo.run(sig.tone, out.level, { cols, rows, levels: L, params: st.dither.params, seed: st.seed >>> 0, scale: out.scale });
+        if (sig.edge) for (let i = 0; i < n; i++) if (sig.edge[i]) out.level[i] = L - 1;
+        return out;
+      }, stats);
+
+      const period = S.post ? S.post.period(st) : 0;
+      const k6 = k5 + '|' + J(st.modules.merge) + '|' + J(st.modules.swap) + '|' + period;
+      const post = stage('post', k6, (out) => {
+        if (!S.post) return { level: dith.level, block: null };
+        return S.post.apply(dith.level, sig.tone, cols, rows, L, st, period, out);
+      }, stats);
+
+      const md = st.modules;
+      const k7 = k6 + '|' + [md.size, md.spacing, md.overlap, md.overlapX, md.overlapY, md.scaleMin, md.scaleMax,
+        st.grid.kind, st.grid.scatter].join(',');
+      const list = stage('layout', k7, () => S.gridLayout.build(c.list, post.level, sig.tone, dith.scale, post.block, {
+        cols, rows, kind: st.grid.kind, scatter: st.grid.scatter, seed: st.seed, size: md.size, spacing: md.spacing,
+        overlap: md.overlap, overlapX: md.overlapX, overlapY: md.overlapY, scaleMin: md.scaleMin, scaleMax: md.scaleMax
+      }), stats);
+
+      const big = Math.max(fullCols, fullRows);
+      const exportCell = st.frame.exportSize / big;
+      c.lastSize = {
+        cols: fullCols, rows: fullRows, drawCols: cols, drawRows: rows, half,
+        ratio: fullCols / fullRows,
+        exportW: Math.round(fullCols * exportCell), exportH: Math.round(fullRows * exportCell)
+      };
+      // Dá para pintar a grade direto (caminho rápido)? Só quadrado cheio, sem dispersão, hexágono, escala nem Meio-tom.
+      const specsFast = st.modules.levels.every((lv) => lv.module === 'none' || lv.module === 'square');
+      const pixel = specsFast && md.size === 1 && md.spacing === 0 && md.overlap === 0 && md.overlapX === 0 &&
+        md.overlapY === 0 && md.scaleMin === 1 && md.scaleMax === 1 && st.grid.kind === 'square' && !st.grid.scatter &&
+        !algo.scales;
+      return { list, cols, rows, key: k7, stats, dense: fullCols * fullRows > S.config.DENSE_CELLS, levels: L,
+        pixel, level: post.level };
+    }
+
+    // Estágio 8: desenha a lista num canvas de W×H (centralizado, células quadradas).
+    function compose(st, r, ctx, W, H) {
+      const cp = Math.min(W / r.cols, H / r.rows);
+      const o = {
+        W, H, cellPx: cp, offX: (W - r.cols * cp) / 2, offY: (H - r.rows * cp) / 2,
+        background: st.ink.background, levels: levelSpecs(st, media), oneInk: st.ink.oneInk !== false
+      };
+      if (r.pixel) S.canvas2d.drawGrid(ctx, r.level, r.cols, r.rows, o);
+      else S.canvas2d.draw(ctx, r.list, o);
+    }
+
+    function composeKey(st) { return J(st.modules.levels) + '|' + J(st.ink); }
+
+    // Prévia: calcula e, se algo mudou (ou force), desenha no canvas.
+    function render(st, canvas, opts) {
+      opts = opts || {};
+      const r = compute(st, opts);
+      const W = canvas.width, H = canvas.height;
+      const key = r.key + '|' + W + 'x' + H + '|' + composeKey(st);
+      let drew = false;
+      if (opts.force || key !== c.composeKeyLast) {
+        const t0 = performance.now();
+        compose(st, r, canvas.getContext('2d'), W, H);
+        r.stats.ms.compose = performance.now() - t0;
+        r.stats.calc.compose = true;
+        c.counts.compose++;
+        c.composeKeyLast = key;
+        drew = true;
+      } else r.stats.calc.compose = false;
+      r.stats.modules = r.list.n;
+      r.stats.cells = r.cols * r.rows;
+      return { drew, stats: r.stats, dense: r.dense };
+    }
+
+    // Exportação: mesma lista, canvas do tamanho final (nunca ampliado da prévia).
+    function renderTo(st, canvas, W, H) {
+      const r = compute(st, {});
+      canvas.width = W; canvas.height = H;
+      compose(st, r, canvas.getContext('2d'), W, H);
+      return r;
+    }
+
+    // Faixa do Sinal (doc 08 §5): rampa 0–100 com o método e o módulo atuais. Trecho acima do valor em `dim`.
+    const strip = { tone: null, level: null, scale: null, list: S.drawlist.create(1024), key: '' };
+    function renderStrip(st, canvas, opts) {
+      opts = opts || {};
+      const cell = opts.cell || 4;
+      const W = canvas.width, H = canvas.height;
+      const cols = Math.max(2, Math.floor(W / cell)), rows = Math.max(1, Math.floor(H / cell)), n = cols * rows;
+      const value = st.signal.value;
+      const algo = S.registry.get('dither', st.dither.algo) || S.registry.get('dither', 'threshold');
+      const L = Math.max(2, st.modules.levels.length);
+      const key = [W, H, cell, value, algo.id, J(st.dither.params), st.seed, L, composeKey(st),
+        st.modules.size, st.modules.spacing, st.modules.scaleMin, st.modules.scaleMax, opts.dim].join('|');
+      if (!opts.force && key === strip.key) return false;
+      strip.key = key;
+      if (!strip.tone || strip.tone.length !== n) {
+        strip.tone = new Float32Array(n); strip.level = new Uint8Array(n); strip.scale = new Float32Array(n);
+      }
+      for (let r = 0, i = 0; r < rows; r++) for (let c2 = 0; c2 < cols; c2++, i++) strip.tone[i] = (c2 + 0.5) / cols;
+      algo.run(strip.tone, strip.level, { cols, rows, levels: L, params: st.dither.params, seed: st.seed >>> 0, scale: strip.scale });
+      const md = st.modules;
+      S.gridLayout.build(strip.list, strip.level, strip.tone, strip.scale, null, {
+        cols, rows, kind: 'square', scatter: 0, seed: st.seed, size: md.size, spacing: md.spacing,
+        overlap: md.overlap, overlapX: md.overlapX, overlapY: md.overlapY, scaleMin: md.scaleMin, scaleMax: md.scaleMax
+      });
+      const ctx = canvas.getContext('2d');
+      const specs = levelSpecs(st, media);
+      const base = { W, H, cellPx: cell, offX: 0, offY: (H - rows * cell) / 2, background: opts.background || st.ink.background,
+        levels: specs, oneInk: st.ink.oneInk !== false };
+      S.canvas2d.draw(ctx, strip.list, base);
+      // trecho acima do valor: mesmos módulos, cor apagada
+      const cut = Math.round((value / 100) * cols) * cell;
+      if (cut < W) {
+        ctx.save();
+        ctx.beginPath(); ctx.rect(cut, 0, W - cut, H); ctx.clip();
+        const dimSpecs = specs.map((s) => (s ? Object.assign({}, s, { color: opts.dim || '#2e2e2e' }) : s));
+        S.canvas2d.draw(ctx, strip.list, Object.assign({}, base, { levels: dimSpecs, oneInk: true }));
+        ctx.restore();
+      }
+      return true;
+    }
+
+    c.compute = compute;
+    c.render = render;
+    c.renderTo = renderTo;
+    c.renderStrip = renderStrip;
+    c.compose = compose;
+    return c;
+  }
+
+  S.pipeline = { create, levelSpecs };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/sources/demo.js ---
+// sources/demo.js — demo inicial (doc 10 §2): degradê + "PICO", com movimento leve para nunca parecer parada.
+// Fonte do sistema por enquanto; a fonte variável embutida entra na 0.5.
+(function (S) {
+  'use strict';
+  const FONT = 'ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
+  S.registry.add({
+    kind: 'source', id: 'demo', label: 'Demo', since: '0.2.0',
+    params: [],
+    ratio: () => 0.8,                 // 4:5
+    animated: () => true,
+    sample(cols, rows, st, media, out) {
+      const c = S.sample.ensure(cols, rows);
+      const t = st.t;
+      // degradê que gira devagar (período de 12 s) e respira (período de 7 s)
+      const a = 0.35 * Math.sin(t * 2 * Math.PI / 12);
+      const cx = cols / 2, cy = rows / 2, r = Math.hypot(cols, rows) / 2;
+      const g = c.createLinearGradient(cx - Math.cos(a) * r, cy - Math.sin(a) * r, cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      const top = 0.55 + 0.1 * Math.sin(t * 2 * Math.PI / 7);
+      g.addColorStop(0, 'rgb(8,8,8)');
+      g.addColorStop(1, `rgb(${Math.round(top * 255)},${Math.round(top * 255)},${Math.round(top * 255)})`);
+      c.fillStyle = g;
+      c.fillRect(0, 0, cols, rows);
+      // "PICO" ocupando ~80% da largura
+      let fs = rows * 0.3;
+      c.font = `700 ${fs}px ${FONT}`;
+      const w = c.measureText('PICO').width || 1;
+      fs = Math.min(fs * (cols * 0.8) / w, rows * 0.4);
+      c.font = `700 ${fs}px ${FONT}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillStyle = '#fff';
+      c.fillText('PICO', cols / 2, rows / 2);
+      return S.sample.read(cols, rows, out);
+    }
+  });
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
 // --- src/app.js ---
 // app.js — a ponte entre interface e render (doc 05 §a). Dono do projeto, do histórico, do relógio, das mídias
 // e do loop requestAnimationFrame. A UI só chama app.dispatch(...) e lê app.getState(); o render só recebe
@@ -1087,6 +1677,15 @@
         app.fps = app.fps ? app.fps * 0.9 + inst * 0.1 : inst;
       }
       app._prev = now;
+      if (app.debug && app.stats && (!app._dbgT || now - app._dbgT > 1000)) {
+        app._dbgT = now;
+        const ms = app.stats.ms, calc = app.stats.calc;
+        const steps = ['sample', 'adjust', 'signal', 'dither', 'post', 'layout'];
+        const sum = steps.reduce((acc, k) => acc + (calc[k] ? ms[k] || 0 : 0), 0);
+        app.debugText = `1–7: ${sum.toFixed(1)} ms (${steps.filter((k) => calc[k]).join(' ') || 'nada recalculado'}) · ` +
+          `8: ${calc.compose ? (ms.compose || 0).toFixed(1) + ' ms' : 'não redesenhou'} · ${app.stats.modules} módulos`;
+        if (!S.ui) console.log('[SINAL debug] ' + app.debugText);
+      }
       app.emit('frame', st);
     }
   };
@@ -1103,7 +1702,15 @@
   function start() {
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     S.app.init({ playing: !reduce });
-    if (S.ui && S.ui.mount) S.ui.mount(document.getElementById('app'), { reducedMotion: reduce });
+    const root = document.getElementById('app');
+    if (S.ui && S.ui.mount) S.ui.mount(root, { reducedMotion: reduce });
+    else {
+      // Sem interface (antes do #005): só o canvas, para ver a demo.
+      const cv = document.createElement('canvas');
+      cv.width = 864; cv.height = 1080; cv.style.maxHeight = '100vh';
+      root.appendChild(cv);
+      S.app.attachCanvas(cv);
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();

@@ -157,6 +157,15 @@
         app.fps = app.fps ? app.fps * 0.9 + inst * 0.1 : inst;
       }
       app._prev = now;
+      if (app.debug && app.stats && (!app._dbgT || now - app._dbgT > 1000)) {
+        app._dbgT = now;
+        const ms = app.stats.ms, calc = app.stats.calc;
+        const steps = ['sample', 'adjust', 'signal', 'dither', 'post', 'layout'];
+        const sum = steps.reduce((acc, k) => acc + (calc[k] ? ms[k] || 0 : 0), 0);
+        app.debugText = `1–7: ${sum.toFixed(1)} ms (${steps.filter((k) => calc[k]).join(' ') || 'nada recalculado'}) · ` +
+          `8: ${calc.compose ? (ms.compose || 0).toFixed(1) + ' ms' : 'não redesenhou'} · ${app.stats.modules} módulos`;
+        if (!S.ui) console.log('[SINAL debug] ' + app.debugText);
+      }
       app.emit('frame', st);
     }
   };
