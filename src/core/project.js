@@ -65,6 +65,23 @@
         { path: 'signal.edgeWidth', type: 'int', label: 'Borda', min: 1, max: 3, step: 1, default: 1,
           disabledWhen: (p) => !p.signal.keepEdge, disabledWhy: 'Ligue Prender contorno para escolher a borda' }
       ].concat(S.project && S.project.extraItems ? S.project.extraItems('dither') : []) },
+      { id: 'modules', label: 'Módulos e tons', side: 'right', items: [
+        { ui: 'levels' },
+        { path: 'modules.size', type: 'num', label: 'Tamanho', min: 0.05, max: 2, step: 0.01, default: 1, live: true,
+          rand: true, randMin: 0.5, randMax: 1.2 },
+        { path: 'modules.spacing', type: 'num', label: 'Espaçamento', min: 0, max: 0.9, step: 0.01, default: 0, live: true,
+          rand: true, randMin: 0, randMax: 0.4 },
+        { path: 'modules.overlap', type: 'num', label: 'Sobreposição', min: 0, max: 1, step: 0.01, default: 0, live: true,
+          rand: true, randMin: 0, randMax: 0.5 },
+        { path: 'modules.overlapX', type: 'num', label: 'Horizontal', min: -0.9, max: 1, step: 0.01, default: 0, live: true,
+          rand: true, randMin: -0.3, randMax: 0.5 },
+        { path: 'modules.overlapY', type: 'num', label: 'Vertical', min: -0.9, max: 1, step: 0.01, default: 0, live: true,
+          rand: true, randMin: -0.3, randMax: 0.5 },
+        { path: 'modules.scaleMin', type: 'num', label: 'Escala mínima', min: 0, max: 4, step: 0.01, default: 1, live: true,
+          rand: true, randMin: 0, randMax: 1 },
+        { path: 'modules.scaleMax', type: 'num', label: 'Escala máxima', min: 0, max: 4, step: 0.01, default: 1, live: true,
+          rand: true, randMin: 0.5, randMax: 2 }
+      ].concat(S.project && S.project.extraItems ? S.project.extraItems('modules') : []) },
       { id: 'export', label: 'Exportar', side: 'right', open: true, items: [{ ui: 'export' }] }
     ];
     // Pedidos seguintes acrescentam seções (Módulos e tons, Movimento) por `extraSections`.

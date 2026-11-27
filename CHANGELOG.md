@@ -5,6 +5,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado
+- Módulos Ponto, Tríade RGB, Varredura, Cruz, Glifo e Próprio (SVG/PNG/WebP); Tamanho, Espaçamento, Sobreposição e Escala pelo tom; caminho rápido por padrão para módulos de tamanho igual (#013).
+
 ## [0.3.0] — 2026-11-27
 
 Dithering e Sinal: os 11 métodos, o Sinal com piso e contorno preso, a faixa do Sinal e a câmera.

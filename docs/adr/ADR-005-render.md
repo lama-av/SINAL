@@ -62,3 +62,21 @@ de pagar o custo do WebGL evita manter dois renderizadores sem necessidade.
 
 - [ ] 0.2: `render/canvas2d.js` com lote por nível e caminho rápido; medir D1, D2, D5.
 - [ ] 0.4: medir D3 com ponto e tríade em 400×400 e decidir.
+
+## Medição do D3 (#013, 27/11/2026)
+
+Edge sem janela e **sem GPU** (pior caso), 400×400 com ~139 mil módulos acesos, canvas 1000×1000:
+
+| Caso | Antes | Depois do caminho por padrão |
+| --- | --- | --- |
+| Quadrado cheio (caminho de pixels, #004) | — | 8 ms/quadro (60 fps) |
+| Ponto, mesmo tamanho em todas as células | 349 ms (3 fps) | **14 ms (60 fps)** |
+| Tríade RGB, mesmo tamanho | 342 ms (3 fps) | **14 ms (60 fps)** |
+| Ponto/Tríade com escala pelo tom (tamanho varia) | 336 ms (3 fps) | 336 ms (sem mudança) |
+
+**Recomendação: WebGL ainda não.** Dois caminhos rápidos em canvas 2D (pixels para quadrado cheio; máscara + padrão
+repetido para módulos de tamanho igual que cabem na célula) cobrem o uso comum a 60 fps mesmo sem GPU. O caso lento
+é só grade enorme (> 200×200) **com** tamanho variando por célula (escala pelo tom, Meio-tom, dispersão, hexágono),
+que já mostra o aviso de grade densa e a meia grade durante o arraste. Próximo passo barato, se o Raphael sentir
+falta: agrupar o tamanho em ~16 faixas e usar o mesmo caminho por padrão para cada faixa. WebGL fica para quando
+esse caso precisar de 60 fps.

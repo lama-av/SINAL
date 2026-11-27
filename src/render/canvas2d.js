@@ -75,6 +75,10 @@
       const px = Math.max(4, Math.min(512, Math.ceil(maxW * cp)));
       let img;
       if (lv.image) img = sprite(lv.imageKey + '|' + lv.color + '|' + (lv.original ? 'o' : 'r'), px, lv.paintImage);
+      else if (lv.entry.paint) {   // módulo pintado (ex.: Glifo com a fonte do sistema)
+        img = sprite(lv.entry.id + '|' + JSON.stringify(lv.params || {}) + '|' + lv.color, px,
+          (c, p) => lv.entry.paint(c, p, lv.color, lv.params || {}));
+      }
       else {
         const shape = lv.entry.shape(lv.params || {});
         img = sprite(lv.entry.id + '|' + JSON.stringify(lv.params || {}) + '|' + lv.color + '|' + (o.oneInk ? 1 : 0), px,
@@ -119,5 +123,57 @@
     ctx.imageSmoothingEnabled = true;
   }
 
-  S.canvas2d = { draw, drawGrid, sprites, paintShape };
+  // Caminho por padrão (ADR-005, medido no #013): módulos iguais em todas as células do nível e que cabem na
+  // célula (sem dispersão, hexágono, escala pelo tom nem blocos). Para cada nível: máscara das células acesas
+  // (ampliada sem suavizar) preenchida com o módulo repetido a cada célula. Poucas operações de tela cheia,
+  // em vez de uma por módulo.
+  let layer = null, layerCtx = null, maskImg = null, tile = null, tileCtx = null;
+  function spriteFor(lv, px, o) {
+    if (lv.image) return sprite(lv.imageKey + '|' + lv.color + '|' + (lv.original ? 'o' : 'r'), px, lv.paintImage);
+    if (lv.entry.paint) return sprite(lv.entry.id + '|' + JSON.stringify(lv.params || {}) + '|' + lv.color, px, (c, p) => lv.entry.paint(c, p, lv.color, lv.params || {}));
+    if (lv.entry.fast === 'rect') return sprite('rect|' + lv.color, px, (c, p) => { c.fillStyle = lv.color; c.fillRect(0, 0, p, p); });
+    return sprite(lv.entry.id + '|' + JSON.stringify(lv.params || {}) + '|' + lv.color + '|' + (o.oneInk ? 1 : 0), px, paintShape(lv.entry.shape(lv.params || {}), lv.color, o.oneInk));
+  }
+  function drawPattern(ctx, level, cols, rows, o, mw, mh) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = o.background;
+    ctx.fillRect(0, 0, o.W, o.H);
+    if (!small) { small = document.createElement('canvas'); smallCtx = small.getContext('2d'); }
+    if (small.width !== cols || small.height !== rows) { small.width = cols; small.height = rows; img = null; }
+    if (!maskImg || maskImg.width !== cols || maskImg.height !== rows) maskImg = smallCtx.createImageData(cols, rows);
+    if (!layer) { layer = document.createElement('canvas'); layerCtx = layer.getContext('2d'); tile = document.createElement('canvas'); tileCtx = tile.getContext('2d'); }
+    if (layer.width !== o.W || layer.height !== o.H) { layer.width = o.W; layer.height = o.H; }
+    const cp = o.cellPx, tp = Math.max(2, Math.round(cp));
+    const d = maskImg.data, n = cols * rows;
+    for (let L = 1; L < o.levels.length; L++) {
+      const lv = o.levels[L];
+      if (!lv || !lv.entry) continue;
+      let any = false;
+      for (let i = 0, j = 3; i < n; i++, j += 4) { const on = level[i] === L; d[j] = on ? 255 : 0; if (on) any = true; }
+      if (!any) continue;
+      smallCtx.putImageData(maskImg, 0, 0);
+      layerCtx.setTransform(1, 0, 0, 1, 0, 0);
+      layerCtx.globalCompositeOperation = 'source-over';
+      layerCtx.clearRect(0, 0, o.W, o.H);
+      layerCtx.imageSmoothingEnabled = false;
+      layerCtx.drawImage(small, o.offX, o.offY, cols * cp, rows * cp);
+      layerCtx.imageSmoothingEnabled = true;
+      // ladrilho: o módulo centralizado numa célula
+      if (tile.width !== tp) { tile.width = tp; tile.height = tp; } else tileCtx.clearRect(0, 0, tp, tp);
+      const sw = Math.max(1, mw * tp), sh = Math.max(1, mh * tp);
+      const sp = spriteFor(lv, Math.max(4, Math.min(512, Math.ceil(Math.max(sw, sh)))), o);
+      tileCtx.drawImage(sp, (tp - sw) / 2, (tp - sh) / 2, sw, sh);
+      const pat = layerCtx.createPattern(tile, 'repeat');
+      if (pat.setTransform) pat.setTransform(new DOMMatrix([cp / tp, 0, 0, cp / tp, o.offX, o.offY]));
+      layerCtx.globalCompositeOperation = 'source-in';
+      layerCtx.fillStyle = pat;
+      layerCtx.fillRect(0, 0, o.W, o.H);
+      layerCtx.globalCompositeOperation = 'source-over';
+      ctx.drawImage(layer, 0, 0);
+    }
+  }
+
+  S.canvas2d = { draw, drawGrid, drawPattern, sprites, paintShape };
 })(window.SINAL = window.SINAL || {});

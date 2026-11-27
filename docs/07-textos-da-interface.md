@@ -223,3 +223,5 @@ Textos que a produção precisou e que não estavam acima. Mesmas regras de escr
 | Progresso do PNG (depois de 1 s) | Exportando PNG 3840×4800… · Cancelar | #007 |
 | Fonte Câmera, opção (guardada para a gravação da 0.9) | Microfone | #011 |
 | Dica de Borda com Prender contorno desligado | Ligue Prender contorno para escolher a borda | #010 |
+| Módulos e tons, linha de cada nível | Nível 0 · Nível 1 … (opção de módulo vazio: Nenhum) | #013 |
+| Erro: vídeo solto num nível | Use uma imagem (SVG, PNG ou WebP) como módulo. | #013 |

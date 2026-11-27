@@ -785,6 +785,23 @@ select.lista {
         { path: 'signal.edgeWidth', type: 'int', label: 'Borda', min: 1, max: 3, step: 1, default: 1,
           disabledWhen: (p) => !p.signal.keepEdge, disabledWhy: 'Ligue Prender contorno para escolher a borda' }
       ].concat(S.project && S.project.extraItems ? S.project.extraItems('dither') : []) },
+      { id: 'modules', label: 'Módulos e tons', side: 'right', items: [
+        { ui: 'levels' },
+        { path: 'modules.size', type: 'num', label: 'Tamanho', min: 0.05, max: 2, step: 0.01, default: 1, live: true,
+          rand: true, randMin: 0.5, randMax: 1.2 },
+        { path: 'modules.spacing', type: 'num', label: 'Espaçamento', min: 0, max: 0.9, step: 0.01, default: 0, live: true,
+          rand: true, randMin: 0, randMax: 0.4 },
+        { path: 'modules.overlap', type: 'num', label: 'Sobreposição', min: 0, max: 1, step: 0.01, default: 0, live: true,
+          rand: true, randMin: 0, randMax: 0.5 },
+        { path: 'modules.overlapX', type: 'num', label: 'Horizontal', min: -0.9, max: 1, step: 0.01, default: 0, live: true,
+          rand: true, randMin: -0.3, randMax: 0.5 },
+        { path: 'modules.overlapY', type: 'num', label: 'Vertical', min: -0.9, max: 1, step: 0.01, default: 0, live: true,
+          rand: true, randMin: -0.3, randMax: 0.5 },
+        { path: 'modules.scaleMin', type: 'num', label: 'Escala mínima', min: 0, max: 4, step: 0.01, default: 1, live: true,
+          rand: true, randMin: 0, randMax: 1 },
+        { path: 'modules.scaleMax', type: 'num', label: 'Escala máxima', min: 0, max: 4, step: 0.01, default: 1, live: true,
+          rand: true, randMin: 0.5, randMax: 2 }
+      ].concat(S.project && S.project.extraItems ? S.project.extraItems('modules') : []) },
       { id: 'export', label: 'Exportar', side: 'right', open: true, items: [{ ui: 'export' }] }
     ];
     // Pedidos seguintes acrescentam seções (Módulos e tons, Movimento) por `extraSections`.
@@ -1586,6 +1603,84 @@ select.lista {
 
 </script>
 <script>
+// --- src/render/modules/shapes.js ---
+// render/modules/shapes.js — módulos vetoriais embutidos (doc 07): Ponto, Tríade RGB, Varredura, Cruz.
+// Cada um declara a geometria num quadrado unitário (0–1); o canvas e o SVG (0.6) usam a mesma geometria.
+// Com Uma tinta ligada (padrão), toda parte sai na tinta; as cores próprias (tríade) aparecem com ela desligada.
+(function (S) {
+  'use strict';
+  const add = (id, label, parts) => S.registry.add({ kind: 'module', id, label, since: '0.4.0', params: [], shape: () => ({ parts }) });
+
+  add('dot', 'Ponto', [{ d: 'M0.5 0A0.5 0.5 0 1 1 0.5 1A0.5 0.5 0 1 1 0.5 0Z', fill: 'ink' }]);
+  // três barras verticais, como a máscara de abertura de um tubo
+  add('triad', 'Tríade RGB', [
+    { d: 'M0.04 0H0.30V1H0.04Z', fill: '#ff2b2b' },
+    { d: 'M0.37 0H0.63V1H0.37Z', fill: '#2bff4a' },
+    { d: 'M0.70 0H0.96V1H0.70Z', fill: '#2b6bff' }
+  ]);
+  add('scan', 'Varredura', [{ d: 'M0 0.34H1V0.66H0Z', fill: 'ink' }]);
+  add('cross', 'Cruz', [{ d: 'M0.36 0H0.64V0.36H1V0.64H0.64V1H0.36V0.64H0V0.36H0.36Z', fill: 'ink' }]);
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/render/modules/glyph.js ---
+// render/modules/glyph.js — módulo Glifo: um caractere escolhido. Nesta versão desenhado com a fonte do sistema
+// (sprite); na 0.5 passa para o motor de glifos próprio, com o contorno real (vetorial no SVG).
+(function (S) {
+  'use strict';
+  const FONT = 'ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
+  S.registry.add({
+    kind: 'module', id: 'glyph', label: 'Glifo', since: '0.4.0',
+    params: [{ id: 'char', type: 'text', label: 'Caractere', default: '#', maxLength: 2 }],
+    // pinta o sprite: caractere centralizado ocupando a célula
+    paint(c, px, color, params) {
+      const ch = (params && params.char) || '#';
+      c.fillStyle = color;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      let fs = px;
+      c.font = `700 ${fs}px ${FONT}`;
+      const m = c.measureText(ch);
+      const w = m.width || 1, hgt = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) || fs;
+      fs = fs * Math.min(px / w, px / hgt) * 0.95;
+      c.font = `700 ${fs}px ${FONT}`;
+      const m2 = c.measureText(ch);
+      const dy = ((m2.actualBoundingBoxAscent || 0) - (m2.actualBoundingBoxDescent || 0)) / 2;
+      c.textBaseline = 'alphabetic';
+      c.fillText(ch, px / 2, px / 2 + dy);
+    }
+  });
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/render/modules/upload.js ---
+// render/modules/upload.js — módulo Próprio: SVG (sanitizado), PNG ou WebP enviado pela pessoa, por nível.
+// Mantém a proporção (cabe inteiro na célula, centralizado). Recolorido na cor do nível/tinta, ou "Cor original".
+(function (S) {
+  'use strict';
+  S.registry.add({ kind: 'module', id: 'upload', label: 'Próprio', since: '0.4.0', params: [] });
+
+  // Pintor do sprite de uma mídia enviada.
+  S.uploadPainter = function (m, color, original) {
+    return (c, px) => {
+      const w = m.w || 1, h = m.h || 1;
+      const s = Math.min(px / w, px / h);
+      const dw = w * s, dh = h * s;
+      c.drawImage(m.el, (px - dw) / 2, (px - dh) / 2, dw, dh);
+      if (!original) {
+        c.globalCompositeOperation = 'source-in';
+        c.fillStyle = color;
+        c.fillRect(0, 0, px, px);
+        c.globalCompositeOperation = 'source-over';
+      }
+    };
+  };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
 // --- src/render/canvas2d.js ---
 // render/canvas2d.js — lista de desenho → canvas 2D (ADR-005). Fundo, depois os módulos agrupados por nível:
 // quadrados em lote (um caminho só por nível), os outros como sprite em cache (um desenho por módulo).
@@ -1664,6 +1759,10 @@ select.lista {
       const px = Math.max(4, Math.min(512, Math.ceil(maxW * cp)));
       let img;
       if (lv.image) img = sprite(lv.imageKey + '|' + lv.color + '|' + (lv.original ? 'o' : 'r'), px, lv.paintImage);
+      else if (lv.entry.paint) {   // módulo pintado (ex.: Glifo com a fonte do sistema)
+        img = sprite(lv.entry.id + '|' + JSON.stringify(lv.params || {}) + '|' + lv.color, px,
+          (c, p) => lv.entry.paint(c, p, lv.color, lv.params || {}));
+      }
       else {
         const shape = lv.entry.shape(lv.params || {});
         img = sprite(lv.entry.id + '|' + JSON.stringify(lv.params || {}) + '|' + lv.color + '|' + (o.oneInk ? 1 : 0), px,
@@ -1708,7 +1807,59 @@ select.lista {
     ctx.imageSmoothingEnabled = true;
   }
 
-  S.canvas2d = { draw, drawGrid, sprites, paintShape };
+  // Caminho por padrão (ADR-005, medido no #013): módulos iguais em todas as células do nível e que cabem na
+  // célula (sem dispersão, hexágono, escala pelo tom nem blocos). Para cada nível: máscara das células acesas
+  // (ampliada sem suavizar) preenchida com o módulo repetido a cada célula. Poucas operações de tela cheia,
+  // em vez de uma por módulo.
+  let layer = null, layerCtx = null, maskImg = null, tile = null, tileCtx = null;
+  function spriteFor(lv, px, o) {
+    if (lv.image) return sprite(lv.imageKey + '|' + lv.color + '|' + (lv.original ? 'o' : 'r'), px, lv.paintImage);
+    if (lv.entry.paint) return sprite(lv.entry.id + '|' + JSON.stringify(lv.params || {}) + '|' + lv.color, px, (c, p) => lv.entry.paint(c, p, lv.color, lv.params || {}));
+    if (lv.entry.fast === 'rect') return sprite('rect|' + lv.color, px, (c, p) => { c.fillStyle = lv.color; c.fillRect(0, 0, p, p); });
+    return sprite(lv.entry.id + '|' + JSON.stringify(lv.params || {}) + '|' + lv.color + '|' + (o.oneInk ? 1 : 0), px, paintShape(lv.entry.shape(lv.params || {}), lv.color, o.oneInk));
+  }
+  function drawPattern(ctx, level, cols, rows, o, mw, mh) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = o.background;
+    ctx.fillRect(0, 0, o.W, o.H);
+    if (!small) { small = document.createElement('canvas'); smallCtx = small.getContext('2d'); }
+    if (small.width !== cols || small.height !== rows) { small.width = cols; small.height = rows; img = null; }
+    if (!maskImg || maskImg.width !== cols || maskImg.height !== rows) maskImg = smallCtx.createImageData(cols, rows);
+    if (!layer) { layer = document.createElement('canvas'); layerCtx = layer.getContext('2d'); tile = document.createElement('canvas'); tileCtx = tile.getContext('2d'); }
+    if (layer.width !== o.W || layer.height !== o.H) { layer.width = o.W; layer.height = o.H; }
+    const cp = o.cellPx, tp = Math.max(2, Math.round(cp));
+    const d = maskImg.data, n = cols * rows;
+    for (let L = 1; L < o.levels.length; L++) {
+      const lv = o.levels[L];
+      if (!lv || !lv.entry) continue;
+      let any = false;
+      for (let i = 0, j = 3; i < n; i++, j += 4) { const on = level[i] === L; d[j] = on ? 255 : 0; if (on) any = true; }
+      if (!any) continue;
+      smallCtx.putImageData(maskImg, 0, 0);
+      layerCtx.setTransform(1, 0, 0, 1, 0, 0);
+      layerCtx.globalCompositeOperation = 'source-over';
+      layerCtx.clearRect(0, 0, o.W, o.H);
+      layerCtx.imageSmoothingEnabled = false;
+      layerCtx.drawImage(small, o.offX, o.offY, cols * cp, rows * cp);
+      layerCtx.imageSmoothingEnabled = true;
+      // ladrilho: o módulo centralizado numa célula
+      if (tile.width !== tp) { tile.width = tp; tile.height = tp; } else tileCtx.clearRect(0, 0, tp, tp);
+      const sw = Math.max(1, mw * tp), sh = Math.max(1, mh * tp);
+      const sp = spriteFor(lv, Math.max(4, Math.min(512, Math.ceil(Math.max(sw, sh)))), o);
+      tileCtx.drawImage(sp, (tp - sw) / 2, (tp - sh) / 2, sw, sh);
+      const pat = layerCtx.createPattern(tile, 'repeat');
+      if (pat.setTransform) pat.setTransform(new DOMMatrix([cp / tp, 0, 0, cp / tp, o.offX, o.offY]));
+      layerCtx.globalCompositeOperation = 'source-in';
+      layerCtx.fillStyle = pat;
+      layerCtx.fillRect(0, 0, o.W, o.H);
+      layerCtx.globalCompositeOperation = 'source-over';
+      ctx.drawImage(layer, 0, 0);
+    }
+  }
+
+  S.canvas2d = { draw, drawGrid, drawPattern, sprites, paintShape };
 })(window.SINAL = window.SINAL || {});
 
 </script>
@@ -1826,8 +1977,14 @@ select.lista {
       const pixel = specsFast && md.size === 1 && md.spacing === 0 && md.overlap === 0 && md.overlapX === 0 &&
         md.overlapY === 0 && md.scaleMin === 1 && md.scaleMax === 1 && st.grid.kind === 'square' && !st.grid.scatter &&
         !algo.scales;
+      // Caminho por padrão: módulos de tamanho igual que cabem na célula (sem dispersão, hexágono, escala pelo tom,
+      // Meio-tom nem blocos da fusão).
+      const mw = md.size * (1 - md.spacing) * (1 + md.overlap + md.overlapX) * md.scaleMin;
+      const mh = md.size * (1 - md.spacing) * (1 + md.overlap + md.overlapY) * md.scaleMin;
+      const pattern = !pixel && md.scaleMin === md.scaleMax && st.grid.kind === 'square' && !st.grid.scatter && !algo.scales &&
+        !post.block && mw > 0 && mh > 0 && mw <= 1 && mh <= 1;
       return { list, cols, rows, key: k7, stats, dense: fullCols * fullRows > S.config.DENSE_CELLS, levels: L,
-        pixel, level: post.level };
+        pixel, pattern, mw, mh, level: post.level };
     }
 
     // Estágio 8: desenha a lista num canvas de W×H (centralizado, células quadradas).
@@ -1838,6 +1995,7 @@ select.lista {
         background: st.ink.background, levels: levelSpecs(st, media), oneInk: st.ink.oneInk !== false
       };
       if (r.pixel) S.canvas2d.drawGrid(ctx, r.level, r.cols, r.rows, o);
+      else if (r.pattern) S.canvas2d.drawPattern(ctx, r.level, r.cols, r.rows, o, r.mw, r.mh);
       else S.canvas2d.draw(ctx, r.list, o);
     }
 
@@ -3589,6 +3747,99 @@ select.lista {
   }
 
   S.ui.strip = { mount };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/ui/levels.js ---
+// ui/levels.js — Níveis de tom na seção Módulos e tons. Uma linha por nível: módulo (Quadrado · Ponto · Tríade RGB ·
+// Varredura · Cruz · Glifo · Próprio), Caractere (no Glifo), Abrir módulo (no Próprio).
+// O nível 0 é o mais escuro (apagado por padrão); o último é o mais claro.
+(function (S) {
+  'use strict';
+  const { h } = S.dom;
+  const P = S.params;
+
+  function moduleOptions() {
+    return [{ value: 'none', label: 'Nenhum' }].concat(S.registry.list('module').map((e) => ({ value: e.id, label: e.label })));
+  }
+
+  function pickFor(index) {
+    const inp = h('input', { type: 'file', accept: 'image/svg+xml,.svg,image/png,image/webp', style: { display: 'none' } });
+    inp.addEventListener('change', () => { if (inp.files && inp.files[0]) S.filesDom.open(inp.files[0], { to: 'level', index }); inp.remove(); });
+    document.body.appendChild(inp);
+    inp.click();
+  }
+
+  // Arquivo que chegou para um nível (arrastado na linha ou pelo botão): vira o módulo Próprio daquele nível.
+  S.ui.levelAsset = function (index, mediaId, r) {
+    const a = S.app;
+    if (r.media.kind !== 'image') { a.notice('Use uma imagem (SVG, PNG ou WebP) como módulo.', { error: true }); return; }
+    a.dispatch({ type: 'apply', label: 'Abrir módulo', fn: (p) => {
+      const lv = Object.assign({}, p.modules.levels[index], { module: 'upload', asset: mediaId, params: {} });
+      return P.setIn(p, 'modules.levels.' + index, lv);
+    } });
+  };
+
+  function setModule(index, id) {
+    const a = S.app;
+    if (id === 'upload' && !a.project.modules.levels[index].asset) { pickFor(index); return; }
+    a.dispatch({ type: 'apply', label: 'Módulo', fn: (p) => {
+      const e = S.registry.get('module', id);
+      const lv = Object.assign({}, p.modules.levels[index], { module: id, params: S.registry.defaults(e) });
+      if (id !== 'upload') delete lv.asset;
+      return P.setIn(p, 'modules.levels.' + index, lv);
+    } });
+  }
+
+  function levelRow(i, extras) {
+    const a = S.app;
+    const id = 'nv' + i;
+    const name = h('span.rotulo', { id }, 'Nível ' + i);
+    const sel = h('select.lista', { 'aria-labelledby': id });
+    for (const o of moduleOptions()) sel.appendChild(h('option', { value: o.value }, o.label));
+    sel.addEventListener('change', () => setModule(i, sel.value));
+    const ch = h('input.campo', { type: 'text', maxlength: 2, 'aria-label': 'Caractere do nível ' + i, spellcheck: 'false' });
+    ch.addEventListener('change', () => {
+      const v = Array.from(ch.value).slice(0, 2).join('') || '#';
+      a.dispatch({ type: 'set', path: `modules.levels.${i}.params.char`, value: v, label: 'Caractere' });
+    });
+    const open = h('button.btn.borda', { type: 'button' }, 'Abrir módulo');
+    open.addEventListener('click', () => pickFor(i));
+    const row = h('div.linha.nivel', { 'data-nivel': i }, [name, h('div.resto', null, [sel, ch, open].concat(extras ? extras.controls(i) : []))]);
+    function update() {
+      const lv = a.project.modules.levels[i];
+      if (!lv) return;
+      if (sel.value !== lv.module) sel.value = lv.module;
+      ch.hidden = lv.module !== 'glyph';
+      if (!ch.hidden && document.activeElement !== ch) ch.value = (lv.params && lv.params.char) || '#';
+      open.hidden = lv.module !== 'upload';
+      if (extras) extras.update(i, row);
+    }
+    return { el: row, update };
+  }
+
+  S.ui.components.levels = function () {
+    const a = S.app;
+    const head = h('div');
+    const list = h('div.niveis');
+    const foot = h('div');
+    const el = h('div', null, [head, list, foot]);
+    const ext = S.ui.levelsExtra ? S.ui.levelsExtra({ head, foot }) : null;
+    let rows = [], count = -1;
+    function update() {
+      const L = a.project.modules.levels.length;
+      if (L !== count) {
+        count = L;
+        S.dom.clear(list);
+        rows = [];
+        for (let i = 0; i < L; i++) { const r = levelRow(i, ext); rows.push(r); list.appendChild(r.el); }
+      }
+      rows.forEach((r) => r.update());
+      if (ext) ext.updateAll();
+    }
+    return { el, update };
+  };
 })(window.SINAL = window.SINAL || {});
 
 </script>

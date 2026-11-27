@@ -7,7 +7,7 @@
 # Uso:
 #   python tests/navegador/verificar.py index.html [--wait 3000] [--size 1440,900] [--shot c.png]
 #          [--eval "expressão JS"]... [--evalfile arquivo.js]... [--mobile] [--fake-camera]
-import base64, json, os, pathlib, random, socket, struct, subprocess, sys, tempfile, time, urllib.request
+import base64, json, os, pathlib, random, shutil, socket, struct, subprocess, sys, tempfile, time, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CANDIDATOS = [r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
@@ -159,7 +159,9 @@ def main():
         if opt('--shot'): print('Captura:', opt('--shot'))
         sys.exit(1 if (errs or net or any(ex for _, _, ex in results)) else 0)
     finally:
-        proc.kill()
+        # encerra o Edge com todos os processos filhos (só proc.kill() deixava renderizadores vivos)
+        subprocess.run(['taskkill', '/F', '/T', '/PID', str(proc.pid)], capture_output=True)
+        shutil.rmtree(prof, ignore_errors=True)
 
 
 if __name__ == '__main__':

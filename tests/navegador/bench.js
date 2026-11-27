@@ -33,6 +33,10 @@
     if (!S.registry.get('module', id)) continue;
     out.push(bench(`D3 400×400, ${id}`, proj((p) => { p.frame.aspect = '1:1'; p.grid.cols = 400; p.image.invert = true; p.modules.levels[1].module = id; return p; }), 1000, 1000, 30));
   }
+  for (const id of ['dot', 'triad']) {
+    if (!S.registry.get('module', id)) continue;
+    out.push(bench(`D3b 400×400, ${id}, escala pelo tom (sem caminho rápido)`, proj((p) => { p.frame.aspect = '1:1'; p.grid.cols = 400; p.image.invert = true; p.modules.scaleMin = 0.4; p.modules.levels[1].module = id; return p; }), 1000, 1000, 10));
+  }
   if (S.pngExport && S.pngExport.measure) out.push(await S.pngExport.measure(4096));
   return out;
 })()

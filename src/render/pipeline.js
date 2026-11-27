@@ -110,8 +110,14 @@
       const pixel = specsFast && md.size === 1 && md.spacing === 0 && md.overlap === 0 && md.overlapX === 0 &&
         md.overlapY === 0 && md.scaleMin === 1 && md.scaleMax === 1 && st.grid.kind === 'square' && !st.grid.scatter &&
         !algo.scales;
+      // Caminho por padrão: módulos de tamanho igual que cabem na célula (sem dispersão, hexágono, escala pelo tom,
+      // Meio-tom nem blocos da fusão).
+      const mw = md.size * (1 - md.spacing) * (1 + md.overlap + md.overlapX) * md.scaleMin;
+      const mh = md.size * (1 - md.spacing) * (1 + md.overlap + md.overlapY) * md.scaleMin;
+      const pattern = !pixel && md.scaleMin === md.scaleMax && st.grid.kind === 'square' && !st.grid.scatter && !algo.scales &&
+        !post.block && mw > 0 && mh > 0 && mw <= 1 && mh <= 1;
       return { list, cols, rows, key: k7, stats, dense: fullCols * fullRows > S.config.DENSE_CELLS, levels: L,
-        pixel, level: post.level };
+        pixel, pattern, mw, mh, level: post.level };
     }
 
     // Estágio 8: desenha a lista num canvas de W×H (centralizado, células quadradas).
@@ -122,6 +128,7 @@
         background: st.ink.background, levels: levelSpecs(st, media), oneInk: st.ink.oneInk !== false
       };
       if (r.pixel) S.canvas2d.drawGrid(ctx, r.level, r.cols, r.rows, o);
+      else if (r.pattern) S.canvas2d.drawPattern(ctx, r.level, r.cols, r.rows, o, r.mw, r.mh);
       else S.canvas2d.draw(ctx, r.list, o);
     }
 

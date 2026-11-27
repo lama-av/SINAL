@@ -550,7 +550,7 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
 ### 0.4.0 — Módulos, tons e controles vivos ⏸
 
 ### #013 — Módulos
-- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.4.0
+- **Status:** Feito · **Prioridade:** P1 · **Versão alvo:** 0.4.0
 - **Origem:** brief §6; doc 05 pilar 3
 - **O que fazer:**
   - `render/modules/`: quadrado, ponto, tríade RGB (três barras vermelha, verde e azul), varredura, cruz, glifo
@@ -559,10 +559,26 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
   - Tamanho, espaçamento, sobreposição (geral, horizontal, vertical), escala mínima e máxima pelo tom.
   - Cache de sprites (LRU 256 itens / 64 MB). A geometria de cada módulo serve para canvas e para o SVG da 0.6.
 - **Pronto quando:**
-  - [ ] M11 passa
-  - [ ] D3 medido em 400×400 com ponto e tríade; número na resposta e recomendação para o ADR-005 (WebGL sim/não)
+  - [x] M11 passa
+  - [x] D3 medido em 400×400 com ponto e tríade; número na resposta e recomendação para o ADR-005 (WebGL sim/não)
 - **Arquivos prováveis:** `src/render/modules/*`, `src/util/lru.js`
-- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+- **Resposta do VS Code:**
+  - **O que mudou:** `render/modules/shapes.js` (Ponto, Tríade RGB com três barras vermelha/verde/azul, Varredura,
+    Cruz; geometria no quadrado unitário, a mesma que o SVG da 0.6 vai usar), `render/modules/glyph.js` (Glifo:
+    Caractere escolhido, desenhado com a fonte do sistema; migra para o motor próprio na 0.5),
+    `render/modules/upload.js` (Próprio: SVG sanitizado, PNG ou WebP, cabe inteiro na célula mantendo a proporção,
+    recolorido na tinta ou na cor original). Seção Módulos e tons com a linha de cada nível (módulo, Caractere, Abrir
+    módulo) e Tamanho · Espaçamento · Sobreposição · Horizontal · Vertical · Escala mínima · Escala máxima.
+    Sprites em cache LRU (256 itens / 64 MB).
+  - **Uma tinta:** com Uma tinta ligada (padrão, e o controle dela só chega na 0.6), a Tríade sai em três barras na
+    tinta. As cores RGB aparecem quando Uma tinta puder ser desligada (ver Dúvidas).
+  - **D3** (Edge sem GPU, 400×400, ~139 mil módulos): Ponto e Tríade **349 ms → 14 ms por quadro (60 fps)** com o novo
+    caminho "máscara + padrão repetido" para módulos de tamanho igual. Com escala pelo tom (tamanho varia por célula):
+    **336 ms (3 fps)**. **Recomendação para o ADR-005: WebGL ainda não** (detalhes na seção "Medição do D3" do ADR).
+  - **Testes:** módulos registrados com rótulo do doc 07 e geometria dentro de 0–1; tamanho/espaçamento/sobreposição
+    e escala pelo tom no layout → 24 passaram.
+  - **O que testar (Chrome):** M11: na demo com Bayer 8×8, trocar o módulo do Nível 1 por cada um; no Glifo, trocar o
+    Caractere; no Próprio, abrir um SVG ou PNG (proporção mantida). Mexer em Tamanho, Espaçamento e Escala mínima.
 
 ### #014 — Níveis de tom
 - **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.4.0
@@ -628,6 +644,9 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
   "Firefox" do checklist e o M8 da 0.3 ficam para o teste manual do Raphael.
 - **#004 (26/11) — tinta padrão até a 0.6.** Sem a seção Tinta e fundo, a arte sai em branco sobre preto (Tela,
   fósforo Branco P4). Se preferir outro padrão (ex.: Verde P1), é uma linha em `core/project.js`.
+- **#013 (27/11) — Tríade RGB em uma tinta.** Sem o controle Uma tinta (seção Tinta e fundo, 0.6), tudo sai na
+  tinta única (decisão 6), inclusive a Tríade (três barras da mesma cor). As cores vermelha/verde/azul já estão na
+  geometria e aparecem quando Uma tinta puder ser desligada.
 - **#006 (26/11) — fonte e projeto antes da hora.** Soltar uma fonte ou um JSON no canvas mostra "Fontes chegam na
   versão 0.5…" / "Abrir projeto chega na versão 0.6…" (rótulos novos no doc 07). Decidi pelo mais simples.
 
