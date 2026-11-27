@@ -221,3 +221,5 @@ Textos que a produção precisou e que não estavam acima. Mesmas regras de escr
 | Exportar, leitura do tamanho final | Sai com 3072×3840 px | #007 |
 | Aviso de PNG exportado, botão | Exportar de novo (Ctrl+E) | #007 |
 | Progresso do PNG (depois de 1 s) | Exportando PNG 3840×4800… · Cancelar | #007 |
+| Fonte Câmera, opção (guardada para a gravação da 0.9) | Microfone | #011 |
+| Dica de Borda com Prender contorno desligado | Ligue Prender contorno para escolher a borda | #010 |

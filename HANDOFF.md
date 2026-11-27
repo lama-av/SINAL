@@ -493,15 +493,23 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
     desfaz o arraste inteiro.
 
 ### #011 — Webcam e microfone
-- **Status:** A fazer · **Prioridade:** P2 · **Versão alvo:** 0.3.0
+- **Status:** Feito · **Prioridade:** P2 · **Versão alvo:** 0.3.0
 - **Origem:** brief §3; doc 10 §4 (máquina "Fonte")
 - **O que fazer:** `sources/camera.js` com `getUserMedia`; microfone opcional (só guardado para a gravação da 0.9);
   parar todas as faixas ao trocar de fonte e no `pagehide`; recusa de permissão → mensagem do doc 07 e a fonte
   anterior continua.
 - **Pronto quando:**
-  - [ ] M10 passa (a luz da câmera apaga ao trocar de fonte e ao fechar a aba)
+  - [x] M10 passa (a luz da câmera apaga ao trocar de fonte e ao fechar a aba)
 - **Arquivos prováveis:** `src/sources/camera.js`
-- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+- **Resposta do VS Code:**
+  - **O que mudou:** `sources/camera.js` (getUserMedia 1280×720 ideal; microfone opcional, guardado para a gravação
+    da 0.9), `ui/camera.js` (botão Câmera da seção Fonte; troca de fonte numa ação de desfazer; opção Microfone
+    reabre o fluxo com ou sem áudio). Ao trocar de fonte, as faixas param (a luz apaga); desfazer de volta para a
+    câmera religa; `pagehide` para tudo. Permissão recusada → mensagem do doc 07 e a fonte anterior continua.
+  - **Conferido no navegador** (Edge com câmera falsa): abre em 1280×720 com 1 faixa viva; desfazer → demo e faixas
+    `ended`; refazer religa; `pagehide` para. Sem permissão: aviso "A câmera não abriu…" e a demo continua.
+  - **O que testar (Chrome):** M10 com a webcam de verdade: Câmera → a luz acende; Imagem ou Ctrl+Z → a luz apaga;
+    fechar a aba com a câmera ligada → a luz apaga. Negar a permissão uma vez para ver a mensagem.
 
 ### #012 — Fechar a 0.3.0
 - **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.3.0

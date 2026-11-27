@@ -2032,6 +2032,60 @@ select.lista {
 
 </script>
 <script>
+// --- src/sources/camera.js ---
+// sources/camera.js — fonte Câmera (getUserMedia). Microfone opcional, só guardado para a gravação da 0.9.
+// Todas as faixas param ao trocar de fonte e ao fechar a página (decisão 12). Se a permissão for recusada,
+// a fonte anterior continua e aparece a mensagem do doc 07.
+(function (S) {
+  'use strict';
+  S.registry.add({
+    kind: 'source', id: 'camera', label: 'Câmera', since: '0.3.0',
+    params: [{ id: 'mic', type: 'bool', label: 'Microfone', default: false }],
+    ratio: (st, m) => (m && m.w && m.h ? m.w / m.h : 4 / 3),
+    animated: () => true,
+    key: (st, m) => (m ? m.id + ':' + (m.frame || 0) : 'sem-midia'),
+    sample(cols, rows, st, m, out) {
+      if (!m || !m.el || m.el.readyState < 2) { S.sample.ensure(cols, rows); return S.sample.read(cols, rows, out); }
+      m.frame = (m.frame || 0) + 1;
+      return S.sample.fromMedia(m.el, m.w, m.h, cols, rows, out);
+    }
+  });
+
+  // Abre a câmera. Devolve a mídia ou lança erro (permissão negada, sem câmera).
+  async function open(withMic) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('sem-camera');
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.setAttribute('playsinline', '');
+    const m = {
+      kind: 'camera', name: 'câmera', el: v, w: 0, h: 0, stream: null, mic: !!withMic, frame: 0,
+      async start() {
+        if (m.stream) return;
+        m.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: m.mic });
+        v.srcObject = m.stream;
+        await v.play().catch(() => {});
+        if (!v.videoWidth) await new Promise((r) => v.addEventListener('loadedmetadata', r, { once: true }));
+        m.w = v.videoWidth; m.h = v.videoHeight;
+      },
+      // fonte deixou de ser a atual (ou a página fechou): para câmera e microfone; a luz apaga
+      suspend() {
+        if (m.stream) { m.stream.getTracks().forEach((t) => t.stop()); m.stream = null; }
+        v.srcObject = null;
+      },
+      // voltou a ser a atual (ex.: desfazer): liga de novo
+      resume() { if (!m.stream) m.start().catch(() => S.app.notice(MSG, { error: true })); },
+      audioTracks: () => (m.stream ? m.stream.getAudioTracks() : []),
+      dispose() { m.suspend(); }
+    };
+    await m.start();
+    return m;
+  }
+
+  const MSG = 'A câmera não abriu. O navegador bloqueou o acesso. Libere a câmera no cadeado da barra de endereço.';
+  S.camera = { open, MSG };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
 // --- src/io/files.js ---
 // io/files.js — reconhece arquivos pelo conteúdo (bytes mágicos), não pela extensão (doc 05, pilar 4).
 // Parte pura (testável no Node). A leitura de verdade (object URLs, <img>, <video>) fica em io/files-dom.js.
@@ -3045,7 +3099,8 @@ select.lista {
     const a = S.app;
     const atual = h('div.ajuda');
     const botoes = h('div.botoes');
-    const el = h('div', null, [atual, botoes]);
+    const params = S.ui.panels.stageParams('source', 'source.params', 'source.type');
+    const el = h('div', null, [atual, botoes, params.el]);
     const extra = [];   // pedidos seguintes acrescentam botões por S.ui.sourceButtons
     for (const make of S.ui.sourceButtons || []) { const b = make(); if (b) { extra.push(b); botoes.appendChild(b.el); } }
     function update() {
@@ -3053,6 +3108,7 @@ select.lista {
       const e = S.registry.get('source', p.source.type);
       atual.textContent = 'Agora: ' + (p.source.type === 'demo' ? 'demo' : ((e ? e.label : '') + (p.source.name ? ' · ' + p.source.name : '')));
       extra.forEach((b) => b.update && b.update());
+      params.update();
     }
     return { el, update };
   };
@@ -3221,6 +3277,39 @@ select.lista {
   }
 
   S.ui.shell = { build, fmtTime };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/ui/camera.js ---
+// ui/camera.js — botão Câmera da seção Fonte (doc 10 §4, máquina "Fonte"): abre, troca a fonte numa ação de
+// desfazer; recusa → aviso e a fonte anterior continua. O Microfone liga junto se marcado (guardado para a 0.9).
+(function (S) {
+  'use strict';
+  S.ui.openCamera = async function () {
+    const a = S.app;
+    if (a.recording) { a.notice('Pare a gravação para trocar a fonte.'); return; }
+    const mic = !!(a.project.source.type === 'camera' && a.project.source.params.mic);
+    let m;
+    try { m = await S.camera.open(mic); } catch (e) { a.notice(S.camera.MSG, { error: true }); return; }
+    const id = a.addMedia(m);
+    a.dispatch({ type: 'apply', label: 'Abrir câmera', fn: (p) => {
+      let q = S.params.setIn(p, 'source', { type: 'camera', media: id, name: 'câmera', params: { mic } });
+      return S.params.setIn(q, 'frame.aspect', 'source');
+    } });
+  };
+  // Microfone mudou com a câmera ligada: reabre o fluxo com ou sem áudio.
+  S.ui.onMount = S.ui.onMount || [];
+  S.ui.onMount.push(() => {
+    S.app.subscribe((t) => {
+      if (t !== 'project') return;
+      const p = S.app.project;
+      if (p.source.type !== 'camera') return;
+      const m = S.app.media.get(p.source.media);
+      const want = !!p.source.params.mic;
+      if (m && m.mic !== want) { m.suspend(); m.mic = want; m.start().catch(() => S.app.notice(S.camera.MSG, { error: true })); }
+    });
+  });
 })(window.SINAL = window.SINAL || {});
 
 </script>
