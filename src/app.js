@@ -39,7 +39,7 @@
     notice(text, opts) { app.emit('notice', Object.assign({ text }, opts || {})); },
 
     attachCanvas(canvas) { app._canvas = canvas; app.invalidate(); },
-    attachStrip(canvas) { app._strip = canvas; app.invalidate(); },
+    attachStrip(canvas, opts) { app._strip = canvas; app._stripOpts = opts || (() => ({})); app.invalidate(); },
     invalidate() { app._dirty = true; },
 
     getState() {
@@ -147,7 +147,7 @@
         const r = app.pipeline.render(st, app._canvas, {
           gesture: app.gesture, slow: app.lastFrameMs > S.config.SLOW_FRAME_MS, force: app._dirty, debug: app.debug
         });
-        if (app._strip && app.pipeline.renderStrip) app.pipeline.renderStrip(st, app._strip, { force: app._dirty || r.drew });
+        if (app._strip && app.pipeline.renderStrip) app.pipeline.renderStrip(st, app._strip, Object.assign({ force: app._dirty }, app._stripOpts()));
         app.stats = r.stats;
         app._dirty = false;
         if (r.dense && !app._denseWarned) {

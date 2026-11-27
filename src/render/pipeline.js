@@ -167,7 +167,7 @@
       const algo = S.registry.get('dither', st.dither.algo) || S.registry.get('dither', 'threshold');
       const L = Math.max(2, st.modules.levels.length);
       const key = [W, H, cell, value, algo.id, J(st.dither.params), st.seed, L, composeKey(st),
-        st.modules.size, st.modules.spacing, st.modules.scaleMin, st.modules.scaleMax, opts.dim].join('|');
+        st.modules.size, st.modules.spacing, st.modules.scaleMin, st.modules.scaleMax, opts.dim, opts.color, opts.background].join('|');
       if (!opts.force && key === strip.key) return false;
       strip.key = key;
       if (!strip.tone || strip.tone.length !== n) {
@@ -181,7 +181,8 @@
         overlap: md.overlap, overlapX: md.overlapX, overlapY: md.overlapY, scaleMin: md.scaleMin, scaleMax: md.scaleMax
       });
       const ctx = canvas.getContext('2d');
-      const specs = levelSpecs(st, media);
+      let specs = levelSpecs(st, media);
+      if (opts.color) specs = specs.map((sp) => (sp ? Object.assign({}, sp, { color: opts.color }) : sp));
       const base = { W, H, cellPx: cell, offX: 0, offY: (H - rows * cell) / 2, background: opts.background || st.ink.background,
         levels: specs, oneInk: st.ink.oneInk !== false };
       S.canvas2d.draw(ctx, strip.list, base);

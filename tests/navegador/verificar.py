@@ -6,7 +6,7 @@
 #   - o resultado de expressões JavaScript (--eval), e uma captura de tela (--shot).
 # Uso:
 #   python tests/navegador/verificar.py index.html [--wait 3000] [--size 1440,900] [--shot c.png]
-#          [--eval "expressão JS"]... [--evalfile arquivo.js]... [--mobile]
+#          [--eval "expressão JS"]... [--evalfile arquivo.js]... [--mobile] [--fake-camera]
 import base64, json, os, pathlib, random, socket, struct, subprocess, sys, tempfile, time, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -105,7 +105,7 @@ def main():
     prof = tempfile.mkdtemp(prefix='sinal-nav-')
     proc = subprocess.Popen([exe, '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
                              f'--remote-debugging-port={port}', f'--user-data-dir={prof}', f'--window-size={w},{h}',
-                             '--remote-allow-origins=*', 'about:blank'],
+                             '--remote-allow-origins=*'] + (['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] if '--fake-camera' in a else []) + ['about:blank'],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(100):

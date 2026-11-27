@@ -776,7 +776,14 @@ select.lista {
             for (const k of Object.keys(next)) if (prev[k] !== undefined) next[k] = prev[k];
             return P.setIn(p, 'dither.params', next);
           } },
-        { ui: 'stageParams', kind: 'dither' }
+        { ui: 'stageParams', kind: 'dither' },
+        { path: 'signal.value', type: 'int', label: 'Sinal', min: 0, max: 100, step: 1, default: 100, live: true,
+          rand: true, randMin: 20, randMax: 100 },
+        { path: 'signal.floor', type: 'num', label: 'Piso', min: 0, max: 1, step: 0.01, default: 0.5, live: true,
+          rand: true, randMin: 0.2, randMax: 0.8 },
+        { path: 'signal.keepEdge', type: 'bool', label: 'Prender contorno', default: true },
+        { path: 'signal.edgeWidth', type: 'int', label: 'Borda', min: 1, max: 3, step: 1, default: 1,
+          disabledWhen: (p) => !p.signal.keepEdge, disabledWhy: 'Ligue Prender contorno para escolher a borda' }
       ].concat(S.project && S.project.extraItems ? S.project.extraItems('dither') : []) },
       { id: 'export', label: 'Exportar', side: 'right', open: true, items: [{ ui: 'export' }] }
     ];
@@ -1214,6 +1221,51 @@ select.lista {
   function single(v, p) { return one(v, p, contrastFactor(p.contrast), 1 / p.gamma); }
 
   S.adjust = { apply, single, contrastFactor };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/render/signal.js ---
+// render/signal.js — o Sinal (decisão do chat nº 1): tom' = tom × (piso + (1 − piso) × Sinal/100).
+// Sinal 100 = forma sólida; Sinal 0 = a forma vira um meio-tom de pontos (densidade = piso).
+// "Prender contorno": as células da borda da forma (tom ≥ 0,5 com vizinho < 0,5 a até `Borda` células) ficam sempre
+// acesas, então a silhueta não se perde. A borda do quadro não conta como "fora".
+(function (S) {
+  'use strict';
+
+  function apply(adj, cols, rows, sig, out) {
+    const n = cols * rows;
+    if (!out || !out.tone || out.tone.length !== n) out = { tone: new Float32Array(n), edgeBuf: new Uint8Array(n), edge: null };
+    const k = sig.floor + (1 - sig.floor) * (sig.value / 100);
+    const t = out.tone;
+    for (let i = 0; i < n; i++) t[i] = adj[i] * k;
+    if (!sig.keepEdge) { out.edge = null; return out; }
+    const e = out.edgeBuf;
+    e.fill(0);
+    const w = Math.max(1, Math.min(3, Math.round(sig.edgeWidth || 1)));
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const i = r * cols + c;
+        if (adj[i] < 0.5) continue;
+        let edge = false;
+        for (let dy = -w; dy <= w && !edge; dy++) {
+          const y = r + dy;
+          if (y < 0 || y >= rows) continue;
+          const row = y * cols;
+          for (let dx = -w; dx <= w; dx++) {
+            const x = c + dx;
+            if (x < 0 || x >= cols) continue;
+            if (adj[row + x] < 0.5) { edge = true; break; }
+          }
+        }
+        if (edge) e[i] = 1;
+      }
+    }
+    out.edge = e;
+    return out;
+  }
+
+  S.signal = { apply };
 })(window.SINAL = window.SINAL || {});
 
 </script>
@@ -1831,7 +1883,7 @@ select.lista {
       const algo = S.registry.get('dither', st.dither.algo) || S.registry.get('dither', 'threshold');
       const L = Math.max(2, st.modules.levels.length);
       const key = [W, H, cell, value, algo.id, J(st.dither.params), st.seed, L, composeKey(st),
-        st.modules.size, st.modules.spacing, st.modules.scaleMin, st.modules.scaleMax, opts.dim].join('|');
+        st.modules.size, st.modules.spacing, st.modules.scaleMin, st.modules.scaleMax, opts.dim, opts.color, opts.background].join('|');
       if (!opts.force && key === strip.key) return false;
       strip.key = key;
       if (!strip.tone || strip.tone.length !== n) {
@@ -1845,7 +1897,8 @@ select.lista {
         overlap: md.overlap, overlapX: md.overlapX, overlapY: md.overlapY, scaleMin: md.scaleMin, scaleMax: md.scaleMax
       });
       const ctx = canvas.getContext('2d');
-      const specs = levelSpecs(st, media);
+      let specs = levelSpecs(st, media);
+      if (opts.color) specs = specs.map((sp) => (sp ? Object.assign({}, sp, { color: opts.color }) : sp));
       const base = { W, H, cellPx: cell, offX: 0, offY: (H - rows * cell) / 2, background: opts.background || st.ink.background,
         levels: specs, oneInk: st.ink.oneInk !== false };
       S.canvas2d.draw(ctx, strip.list, base);
@@ -2412,7 +2465,7 @@ select.lista {
     notice(text, opts) { app.emit('notice', Object.assign({ text }, opts || {})); },
 
     attachCanvas(canvas) { app._canvas = canvas; app.invalidate(); },
-    attachStrip(canvas) { app._strip = canvas; app.invalidate(); },
+    attachStrip(canvas, opts) { app._strip = canvas; app._stripOpts = opts || (() => ({})); app.invalidate(); },
     invalidate() { app._dirty = true; },
 
     getState() {
@@ -2520,7 +2573,7 @@ select.lista {
         const r = app.pipeline.render(st, app._canvas, {
           gesture: app.gesture, slow: app.lastFrameMs > S.config.SLOW_FRAME_MS, force: app._dirty, debug: app.debug
         });
-        if (app._strip && app.pipeline.renderStrip) app.pipeline.renderStrip(st, app._strip, { force: app._dirty || r.drew });
+        if (app._strip && app.pipeline.renderStrip) app.pipeline.renderStrip(st, app._strip, Object.assign({ force: app._dirty }, app._stripOpts()));
         app.stats = r.stats;
         app._dirty = false;
         if (r.dense && !app._denseWarned) {
@@ -3322,17 +3375,20 @@ select.lista {
     const btn = h('button.btn.borda', { type: 'button' }, 'Exportar PNG');
     btn.addEventListener('click', () => S.pngExport.run());
     const el = h('div', null, [seg.el, custom.el, dims, h('div.botoes', null, [btn])]);
-    a.subscribe((t, busy) => { if (t === 'exporting') btn.disabled = !!busy; });
+    a.subscribe((t, busy) => { if (t === 'exporting') btn.disabled = !!busy; else if (t === 'frame') showDims(); });
     function update() {
       seg.update();
       const showCustom = a.project.ui.exportCustom || !PRESETS.includes(a.project.frame.exportSize);
       custom.el.hidden = !showCustom;
       if (showCustom) custom.update();
+      showDims();
+    }
+    function showDims() {
       const s = a.pipeline && a.pipeline.lastSize;
-      if (s) {
-        const z = a.project.frame.exportSize, big = Math.max(s.cols, s.rows);
-        dims.textContent = `Sai com ${Math.round(s.cols * z / big)}×${Math.round(s.rows * z / big)} px`;
-      }
+      if (!s) return;
+      const z = a.project.frame.exportSize, big = Math.max(s.cols, s.rows);
+      const txt = `Sai com ${Math.round(s.cols * z / big)}×${Math.round(s.rows * z / big)} px`;
+      if (dims.textContent !== txt) dims.textContent = txt;
     }
     return { el, update };
   };
@@ -3344,6 +3400,106 @@ select.lista {
     }
     return false;
   });
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/ui/strip.js ---
+// ui/strip.js — a faixa do Sinal (doc 08 §5, doc 10 §3.1): rampa 0–100 desenhada com o método e o módulo atuais,
+// na tinta atual (uma célula = 4 px), pela mesma lista de desenho do canvas. Número grande à direita.
+// Clique pula, arraste segue; setas ±1 (Shift ±10), Home = 0, End = 100; roda do mouse só com foco.
+// Um arraste inteiro = uma ação de desfazer. Clique duplo no rótulo = 100.
+(function (S) {
+  'use strict';
+  const { h } = S.dom;
+  const PATH = 'signal.value';
+
+  function mount(faixa) {
+    const a = S.app;
+    const label = h('span.faixa-rotulo', { id: 'faixa-rotulo' }, 'Sinal');
+    const cv = h('canvas', { role: 'slider', tabindex: 0, 'aria-labelledby': 'faixa-rotulo', 'aria-valuemin': 0, 'aria-valuemax': 100 });
+    const val = h('span.faixa-valor', { 'aria-hidden': 'true' }, '100');
+    S.dom.append(faixa, [label, cv, val]);
+
+    const decl = () => S.project.declAt(PATH, a.project);
+    const cur = () => { const v = a.project.signal.value; return typeof v === 'number' ? v : S.live.base(v); };
+    const set = (v, gesture) => a.dispatch({ type: 'set', path: PATH, value: Math.round(Math.max(0, Math.min(100, v))), gesture, label: 'Sinal' });
+    const at = (x) => { const r = cv.getBoundingClientRect(); return ((x - r.left) / r.width) * 100; };
+
+    let dragging = false;
+    cv.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault(); cv.focus(); cv.setPointerCapture(e.pointerId);
+      dragging = true;
+      if (S.ui.liveHold) S.ui.liveHold(PATH, true);
+      set(at(e.clientX), 'begin');
+    });
+    cv.addEventListener('pointermove', (e) => { if (dragging) set(at(e.clientX)); });
+    const up = () => {
+      if (!dragging) return;
+      dragging = false;
+      set(cur(), 'end');
+      if (S.ui.liveHold) S.ui.liveHold(PATH, false);
+    };
+    cv.addEventListener('pointerup', up);
+    cv.addEventListener('pointercancel', up);
+    cv.addEventListener('lostpointercapture', up);
+    cv.addEventListener('keydown', (e) => {
+      const st = e.shiftKey ? 10 : 1;
+      let v = null;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowUp') v = cur() + st;
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') v = cur() - st;
+      else if (e.key === 'Home') v = 0;
+      else if (e.key === 'End') v = 100;
+      else if (e.key === 'PageUp') v = cur() + 10;
+      else if (e.key === 'PageDown') v = cur() - 10;
+      if (v === null) return;
+      e.preventDefault(); e.stopPropagation();
+      set(v);
+    });
+    cv.addEventListener('wheel', (e) => {
+      if (document.activeElement !== cv) return;
+      e.preventDefault();
+      set(cur() + (e.deltaY < 0 ? 1 : -1));
+    }, { passive: false });
+    label.addEventListener('dblclick', () => set(decl() ? decl().default : 100));
+    if (S.ui.liveMenu) {
+      let tm = 0;
+      label.style.cursor = 'pointer';
+      label.addEventListener('click', (e) => { clearTimeout(tm); if (e.detail > 1) return; tm = setTimeout(() => S.ui.liveMenu.open(label, PATH, decl()), 220); });
+    }
+
+    // tamanho do canvas = largura disponível × 32 px, em pixels reais
+    let lastKey = '';
+    function fit() {
+      const w = Math.max(40, Math.floor(cv.clientWidth)), hh = 32;
+      const dpr = Math.min(3, window.devicePixelRatio || 1);
+      const key = w + 'x' + dpr;
+      if (key === lastKey) return;
+      lastKey = key;
+      cv.width = Math.round(w * dpr); cv.height = Math.round(hh * dpr);
+      a.invalidate();
+    }
+    if (window.ResizeObserver) new ResizeObserver(() => fit()).observe(cv);
+    fit();
+
+    a.attachStrip(cv, () => {
+      const dpr = Math.min(3, window.devicePixelRatio || 1);
+      return { cell: Math.max(2, Math.round(4 * dpr)), background: S.theme.token('--fundo') || '#000000',
+        dim: S.theme.token('--linha') || '#2e2e2e', color: S.theme.token('--tinta') || '#ffffff' };
+    });
+
+    S.ui.onFrame = ((prev) => (st) => {
+      if (prev) prev(st);
+      const v = st.signal.value;
+      val.textContent = String(Math.round(v));
+      cv.setAttribute('aria-valuenow', Math.round(v));
+      const moving = S.live.isMotion(a.project.signal.value);
+      faixa.classList.toggle('vivo', moving);
+    })(S.ui.onFrame);
+  }
+
+  S.ui.strip = { mount };
 })(window.SINAL = window.SINAL || {});
 
 </script>

@@ -460,7 +460,7 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
     Serpentina em Floyd–Steinberg.
 
 ### #010 — Sinal e a faixa do Sinal
-- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.3.0
+- **Status:** Feito · **Prioridade:** P1 · **Versão alvo:** 0.3.0
 - **Origem:** decisão do chat nº 1 (doc 05, "Decisões do chat"); doc 08 §5; doc 10 §3.1
 - **O que fazer:**
   - `render/signal.js`: `tom' = tom × (piso + (1 − piso) × Sinal/100)`; Piso 0–1 (padrão 0,5); Prender contorno
@@ -470,11 +470,27 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
     setas (±1, Shift ±10), Home/End; um arraste = uma ação de desfazer.
   - Qualidade durante o arraste (doc 10 §6): se o quadro passar de 50 ms, meia grade enquanto segura.
 - **Pronto quando:**
-  - [ ] L9 completo passa
-  - [ ] M9 passa: silhueta de 100 a 0 sem perder o contorno, sem engasgar
-  - [ ] Trocar Limiar → Atkinson → Bayer muda a faixa na hora
+  - [x] L9 completo passa
+  - [x] M9 passa: silhueta de 100 a 0 sem perder o contorno, sem engasgar
+  - [x] Trocar Limiar → Atkinson → Bayer muda a faixa na hora
 - **Arquivos prováveis:** `src/render/signal.js`, `src/ui/*`
-- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+- **Resposta do VS Code:**
+  - **O que mudou:** `render/signal.js`: `tom' = tom × (piso + (1 − piso) × Sinal/100)`; Prender contorno (padrão
+    ligado) acende as células da forma (tom ≥ 0,5) com vizinho de fora a até `Borda` células (1–3); a borda do quadro
+    não conta como fora. Na seção Dithering: Sinal · Piso · Prender contorno · Borda (doc 07). `ui/strip.js`: faixa do
+    Sinal entre o canvas e a timeline, desenhada pela mesma lista de desenho com o método e o módulo atuais, na tinta
+    atual (célula de 4 px), trecho acima do valor em `--linha`, número grande à direita; clique, arraste, setas
+    (Shift ±10), Home/End, roda com foco; clique duplo no rótulo = 100; um arraste = uma ação de desfazer.
+  - **Qualidade durante o arraste:** com um gesto em andamento e o quadro anterior acima de 50 ms, a prévia calcula
+    meia grade e volta ao soltar (a exportação nunca muda).
+  - **Medido no navegador** (Edge sem GPU): arrastar o Sinal de 100 a 0 → intervalo entre quadros de 15,5 ms
+    (mediana) e 25,5 ms (pior) na demo; 22,5 / 35,1 ms em 400×400. Nenhum quadro precisou da meia grade. Trocar
+    Limiar → Atkinson → Bayer muda a faixa no quadro seguinte (conferido pelos pixels da faixa).
+  - **Testes:** L9 completo (Sinal 100 + Limiar sólido; Sinal 0 com piso 0,5 ≈ metade dentro em Bayer, Atkinson e ruído
+    azul; borda 1, 2 e 3 sempre acesa; nada aceso fora) → 22 passaram.
+  - **O que testar (Chrome):** M9: abrir uma silhueta (logo branco em fundo preto), método Bayer 4×4 ou Atkinson,
+    arrastar a faixa de 100 a 0 → vira pontos sem perder o contorno; desligar Prender contorno e comparar; Ctrl+Z
+    desfaz o arraste inteiro.
 
 ### #011 — Webcam e microfone
 - **Status:** A fazer · **Prioridade:** P2 · **Versão alvo:** 0.3.0

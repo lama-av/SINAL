@@ -7,6 +7,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ### Adicionado
 - Todos os métodos de dithering: Bayer 2×2/4×4/8×8, Ruído azul (void-and-cluster gerado na carga), Floyd–Steinberg, Atkinson, Jarvis–Judice–Ninke, Stucki, Sierra com Serpentina, e Meio-tom (#009).
+- Sinal com Piso e Prender contorno (Borda 1–3) e a faixa do Sinal desenhada com o método e o módulo atuais, com clique, arraste e teclado (#010).
 
 ## [0.2.0] — 2026-11-26
 

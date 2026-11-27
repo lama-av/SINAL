@@ -23,17 +23,20 @@
     const btn = h('button.btn.borda', { type: 'button' }, 'Exportar PNG');
     btn.addEventListener('click', () => S.pngExport.run());
     const el = h('div', null, [seg.el, custom.el, dims, h('div.botoes', null, [btn])]);
-    a.subscribe((t, busy) => { if (t === 'exporting') btn.disabled = !!busy; });
+    a.subscribe((t, busy) => { if (t === 'exporting') btn.disabled = !!busy; else if (t === 'frame') showDims(); });
     function update() {
       seg.update();
       const showCustom = a.project.ui.exportCustom || !PRESETS.includes(a.project.frame.exportSize);
       custom.el.hidden = !showCustom;
       if (showCustom) custom.update();
+      showDims();
+    }
+    function showDims() {
       const s = a.pipeline && a.pipeline.lastSize;
-      if (s) {
-        const z = a.project.frame.exportSize, big = Math.max(s.cols, s.rows);
-        dims.textContent = `Sai com ${Math.round(s.cols * z / big)}×${Math.round(s.rows * z / big)} px`;
-      }
+      if (!s) return;
+      const z = a.project.frame.exportSize, big = Math.max(s.cols, s.rows);
+      const txt = `Sai com ${Math.round(s.cols * z / big)}×${Math.round(s.rows * z / big)} px`;
+      if (dims.textContent !== txt) dims.textContent = txt;
     }
     return { el, update };
   };

@@ -56,7 +56,14 @@
             for (const k of Object.keys(next)) if (prev[k] !== undefined) next[k] = prev[k];
             return P.setIn(p, 'dither.params', next);
           } },
-        { ui: 'stageParams', kind: 'dither' }
+        { ui: 'stageParams', kind: 'dither' },
+        { path: 'signal.value', type: 'int', label: 'Sinal', min: 0, max: 100, step: 1, default: 100, live: true,
+          rand: true, randMin: 20, randMax: 100 },
+        { path: 'signal.floor', type: 'num', label: 'Piso', min: 0, max: 1, step: 0.01, default: 0.5, live: true,
+          rand: true, randMin: 0.2, randMax: 0.8 },
+        { path: 'signal.keepEdge', type: 'bool', label: 'Prender contorno', default: true },
+        { path: 'signal.edgeWidth', type: 'int', label: 'Borda', min: 1, max: 3, step: 1, default: 1,
+          disabledWhen: (p) => !p.signal.keepEdge, disabledWhy: 'Ligue Prender contorno para escolher a borda' }
       ].concat(S.project && S.project.extraItems ? S.project.extraItems('dither') : []) },
       { id: 'export', label: 'Exportar', side: 'right', open: true, items: [{ ui: 'export' }] }
     ];
