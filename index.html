@@ -189,5 +189,926 @@
 })(window.SINAL = window.SINAL || {});
 
 </script>
+<script>
+// --- src/core/params.js ---
+// core/params.js — declaração de parâmetro, validação, limites e caminhos ("grid.cols", "modules.levels.1.color").
+// Uma declaração é a fonte da interface, do JSON, do Sortear e da timeline (ADR-003).
+(function (S) {
+  'use strict';
+
+  const TYPES = ['num', 'int', 'bool', 'enum', 'color', 'text', 'file'];
+
+  // Confere uma declaração; lança erro com o motivo. Devolve a própria declaração.
+  function checkDecl(d) {
+    if (!d || typeof d !== 'object') throw new Error('declaração vazia');
+    const name = d.path || d.id;
+    if (!name || typeof name !== 'string') throw new Error('parâmetro sem id/path');
+    if (!TYPES.includes(d.type)) throw new Error(`${name}: tipo desconhecido "${d.type}"`);
+    if (typeof d.label !== 'string' || !d.label) throw new Error(`${name}: sem rótulo`);
+    if (d.type === 'num' || d.type === 'int') {
+      if (!Number.isFinite(d.min) || !Number.isFinite(d.max) || d.min >= d.max) throw new Error(`${name}: limites inválidos`);
+      if (!Number.isFinite(d.default) || d.default < d.min || d.default > d.max) throw new Error(`${name}: padrão fora dos limites`);
+      if (d.randMin !== undefined && (d.randMin < d.min || d.randMax > d.max || d.randMin >= d.randMax)) {
+        throw new Error(`${name}: faixa de sorteio fora dos limites`);
+      }
+    }
+    if (d.type === 'enum') {
+      if (!Array.isArray(d.options) || !d.options.length) throw new Error(`${name}: enum sem opções`);
+      if (!d.options.some((o) => o.value === d.default)) throw new Error(`${name}: padrão não está nas opções`);
+    }
+    if (d.live && d.type !== 'num' && d.type !== 'int') throw new Error(`${name}: só número pode ser vivo`);
+    return d;
+  }
+
+  function step(d) { return d.step || (d.type === 'int' ? 1 : (d.max - d.min) / 100); }
+
+  function clamp(d, v) {
+    if (d.type !== 'num' && d.type !== 'int') return v;
+    let x = Math.min(d.max, Math.max(d.min, v));
+    if (d.type === 'int') x = Math.round(x);
+    return x;
+  }
+
+  // Coage um valor qualquer para a declaração. Devolve { value, changed }.
+  // `changed` = o valor precisou ser corrigido (fora do limite, tipo errado → padrão).
+  function coerce(d, v) {
+    const def = d.default;
+    switch (d.type) {
+      case 'num': case 'int': {
+        if (S.live && S.live.isMotion(v)) {
+          try { return { value: S.live.validate(v, d), changed: false }; }
+          catch (e) { return { value: def, changed: true }; }
+        }
+        if (typeof v !== 'number' || !Number.isFinite(v)) return { value: def, changed: v !== undefined };
+        const x = clamp(d, v);
+        return { value: x, changed: x !== v };
+      }
+      case 'bool': return typeof v === 'boolean' ? { value: v, changed: false } : { value: def, changed: v !== undefined };
+      case 'enum': return d.options.some((o) => o.value === v) ? { value: v, changed: false } : { value: def, changed: v !== undefined };
+      case 'color': {
+        if (v === null && d.nullable) return { value: null, changed: false };
+        if (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)) return { value: v.toLowerCase(), changed: false };
+        return { value: def, changed: v !== undefined };
+      }
+      case 'text': {
+        if (typeof v !== 'string') return { value: def, changed: v !== undefined };
+        const max = d.maxLength || 200;
+        return v.length > max ? { value: v.slice(0, max), changed: true } : { value: v, changed: false };
+      }
+      case 'file': return (v === null || typeof v === 'string') ? { value: v, changed: false } : { value: null, changed: true };
+    }
+    return { value: def, changed: true };
+  }
+
+  // ---- caminhos ----
+  function split(path) { return Array.isArray(path) ? path : String(path).split('.'); }
+
+  function get(obj, path) {
+    let o = obj;
+    for (const k of split(path)) { if (o === null || o === undefined) return undefined; o = o[k]; }
+    return o;
+  }
+
+  // Cópia rasa ao longo do caminho (o resto é compartilhado). Nunca altera `obj`.
+  function setIn(obj, path, value) {
+    const keys = split(path);
+    function rec(o, i) {
+      const k = keys[i];
+      const isArr = Array.isArray(o);
+      const copy = isArr ? o.slice() : Object.assign({}, o);
+      if (i === keys.length - 1) copy[k] = value;
+      else {
+        const child = o && o[k] !== undefined && o[k] !== null ? o[k] : (/^\d+$/.test(keys[i + 1]) ? [] : {});
+        copy[k] = rec(child, i + 1);
+      }
+      return copy;
+    }
+    return rec(obj || {}, 0);
+  }
+
+  function deepFreeze(o) {
+    if (o && typeof o === 'object' && !Object.isFrozen(o)) {
+      Object.freeze(o);
+      for (const k of Object.keys(o)) deepFreeze(o[k]);
+    }
+    return o;
+  }
+
+  // Formata um número para a interface: vírgula decimal, casas pelo passo (doc 07).
+  function format(d, v) {
+    if (typeof v !== 'number') return String(v);
+    const st = step(d);
+    const dec = d.type === 'int' ? 0 : Math.max(0, Math.min(4, Math.ceil(-Math.log10(st) - 1e-9)));
+    return v.toFixed(dec).replace('.', ',').replace(/^-0(,0+)?$/, '0$1');
+  }
+
+  // Lê o que a pessoa digitou (aceita vírgula ou ponto). NaN se não for número.
+  function parse(text) {
+    const s = String(text).trim().replace(/\s/g, '').replace(',', '.');
+    if (!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(s)) return NaN;
+    return parseFloat(s);
+  }
+
+  S.params = { TYPES, checkDecl, step, clamp, coerce, get, setIn, deepFreeze, format, parse };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/core/live.js ---
+// core/live.js — parâmetro vivo (ADR-002). Um número fixo OU uma fonte de movimento:
+//   lfo · noise · ramp · seq · track · mod   (formatos no doc 05, pilar 2)
+// Um campo numérico da fonte (amp, center, period, phase) pode ser uma pista (track), UM nível só.
+// evaluate() é função pura de (definição, t, semente): mesmo t → mesmo valor.
+(function (S) {
+  'use strict';
+  const SRC = ['lfo', 'noise', 'ramp', 'seq', 'track', 'mod'];
+  const SHAPES = ['sine', 'tri', 'saw', 'square'];
+  const MODES = ['once', 'loop', 'pingpong'];
+  const NESTABLE = ['amp', 'center', 'period', 'phase'];
+
+  function isMotion(v) { return !!v && typeof v === 'object' && !Array.isArray(v) && typeof v.src === 'string'; }
+
+  function fail(msg) { throw new Error('movimento: ' + msg); }
+  function num(v, name, lo, hi) {
+    if (typeof v !== 'number' || !Number.isFinite(v)) fail(`${name} precisa ser número`);
+    if (lo !== undefined && v < lo) return lo;
+    if (hi !== undefined && v > hi) return hi;
+    return v;
+  }
+  function oneOf(v, list, name, def) {
+    if (v === undefined) return def;
+    if (!list.includes(v)) fail(`${name} inválido`);
+    return v;
+  }
+
+  function validateTrack(v) {
+    if (!Array.isArray(v.keys) || v.keys.length < 1 || v.keys.length > 256) fail('pista precisa de 1 a 256 chaves');
+    let last = -Infinity;
+    const keys = v.keys.map((k) => {
+      if (!Array.isArray(k) || k.length < 2) fail('chave da pista inválida');
+      const t = num(k[0], 'tempo da chave', 0, 3600), val = num(k[1], 'valor da chave');
+      if (t < last) fail('chaves fora de ordem');
+      last = t;
+      const out = [t, val];
+      if (k[2] !== undefined) out.push(oneOf(k[2], S.ease.names, 'curva', 'linear'));
+      return out;
+    });
+    return { src: 'track', keys, mode: oneOf(v.mode, MODES, 'repetir', 'loop') };
+  }
+
+  // Campo que aceita número ou (um nível) pista.
+  function field(v, name, depth, lo, hi) {
+    if (isMotion(v)) {
+      if (depth > 0) fail('só um nível de pista dentro de uma fonte');
+      if (v.src !== 'track') fail(`${name} só aceita pista`);
+      return validateTrack(v);
+    }
+    return num(v, name, lo, hi);
+  }
+
+  // Valida e limpa uma definição. `decl` dá os limites do parâmetro. Lança erro se não der para aproveitar.
+  function validate(v, decl, depth) {
+    depth = depth || 0;
+    if (typeof v === 'number') return decl ? S.params.clamp(decl, v) : v;
+    if (!isMotion(v)) fail('formato desconhecido');
+    if (depth > 0 && v.src !== 'track') fail('só um nível de pista dentro de uma fonte');
+    const nest = (k, lo, hi) => field(v[k], k, depth, lo, hi);
+    switch (v.src) {
+      case 'lfo': return {
+        src: 'lfo', shape: oneOf(v.shape, SHAPES, 'onda', 'sine'),
+        center: nest('center'), amp: nest('amp', 0), period: nest('period', 0.01, 600),
+        unit: oneOf(v.unit, ['s', 'beat'], 'unidade', 's'),
+        phase: v.phase === undefined ? 0 : nest('phase', 0, 1),
+        smooth: v.smooth === undefined ? 0 : num(v.smooth, 'suavização', 0, 1)
+      };
+      case 'noise': return {
+        src: 'noise', center: nest('center'), amp: nest('amp', 0), period: nest('period', 0.01, 600),
+        seed: v.seed === undefined ? 0 : Math.round(num(v.seed, 'semente', 0, 4294967295)),
+        smooth: v.smooth === undefined ? 0.5 : num(v.smooth, 'suavização', 0, 1)
+      };
+      case 'ramp': return {
+        src: 'ramp', from: num(v.from, 'de'), to: num(v.to, 'até'), dur: num(v.dur, 'duração', 0.01, 3600),
+        delay: v.delay === undefined ? 0 : num(v.delay, 'atraso', 0, 3600),
+        ease: oneOf(v.ease, S.ease.names, 'curva', 'linear'), mode: oneOf(v.mode, MODES, 'repetir', 'once')
+      };
+      case 'seq': {
+        if (!Array.isArray(v.values) || !v.values.length || v.values.length > 64) fail('sequência precisa de 1 a 64 valores');
+        return {
+          src: 'seq', values: v.values.map((x) => num(x, 'valor')), step: num(v.step === undefined ? 1 : v.step, 'passo', 0.01, 64),
+          unit: oneOf(v.unit, ['s', 'beat'], 'unidade', 'beat'), ease: oneOf(v.ease, ['none', 'linear'], 'curva', 'none')
+        };
+      }
+      case 'track': return validateTrack(v);
+      case 'mod': return {
+        src: 'mod', base: num(v.base, 'base'), by: oneOf(v.by, ['luma', 'audio'], 'origem', 'luma'),
+        amount: num(v.amount, 'quantidade'), smooth: v.smooth === undefined ? 0 : num(v.smooth, 'suavização', 0, 1)
+      };
+    }
+    fail(`fonte "${v.src}" desconhecida`);
+  }
+
+  // Valor "de repouso" de uma definição: o que a interface mostra e edita quando o controle está em movimento.
+  function base(v) {
+    if (!isMotion(v)) return v;
+    switch (v.src) {
+      case 'lfo': case 'noise': return typeof v.center === 'number' ? v.center : base(v.center);
+      case 'ramp': return v.from;
+      case 'seq': return v.values[0];
+      case 'track': return v.keys[0][1];
+      case 'mod': return v.base;
+    }
+    return 0;
+  }
+
+  // Grava um novo valor de repouso sem apagar o movimento (doc 10 §3.1: mexer grava o centro).
+  function setBase(v, n) {
+    if (!isMotion(v)) return n;
+    const c = Object.assign({}, v);
+    switch (v.src) {
+      case 'lfo': case 'noise': c.center = n; break;
+      case 'ramp': c.to = c.to + (n - c.from); c.from = n; break;
+      case 'seq': { const d = n - v.values[0]; c.values = v.values.map((x) => x + d); break; }
+      case 'track': { const d = n - v.keys[0][1]; c.keys = v.keys.map((k) => [k[0], k[1] + d].concat(k.slice(2))); break; }
+      case 'mod': c.base = n; break;
+    }
+    return c;
+  }
+
+  // Avaliadores por fonte. Nesta versão (0.2) só o número fixo é avaliado; as fontes de movimento
+  // devolvem o valor de repouso. LFO e ruído entram no #016 (0.4); pistas, sequência e mod na 0.7.
+  const evaluators = {};
+
+  function evaluate(v, t, env) {
+    let x;
+    if (typeof v === 'number') x = v;
+    else if (isMotion(v)) {
+      const f = evaluators[v.src];
+      x = f ? f(v, t, env || {}) : base(v);
+      if (typeof x !== 'number' || !Number.isFinite(x)) x = base(v);
+    } else x = 0;
+    const decl = env && env.decl;
+    return decl ? S.params.clamp(decl, x) : x;
+  }
+
+  S.live = { SRC, SHAPES, MODES, NESTABLE, isMotion, validate, base, setBase, evaluate, evaluators };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/core/registry.js ---
+// core/registry.js — registro de estágios (ADR-003). Fontes, dithering, módulos, fundos e transições entram aqui.
+// Adicionar um algoritmo ou módulo = um arquivo novo que chama SINAL.registry.add({...}).
+(function (S) {
+  'use strict';
+  const KINDS = ['source', 'dither', 'module', 'background', 'transition'];
+  const store = {};
+  KINDS.forEach((k) => { store[k] = new Map(); });
+
+  function add(entry) {
+    if (!entry || typeof entry !== 'object') throw new Error('registro: entrada vazia');
+    const { kind, id, label } = entry;
+    if (!KINDS.includes(kind)) throw new Error(`registro: tipo desconhecido "${kind}"`);
+    if (!id || typeof id !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Error(`registro: id inválido "${id}"`);
+    if (store[kind].has(id)) throw new Error(`registro: "${kind}/${id}" já existe`);
+    if (typeof label !== 'string' || !label) throw new Error(`registro: "${id}" sem rótulo`);
+    const params = entry.params || [];
+    const seen = new Set();
+    for (const p of params) {
+      S.params.checkDecl(p);
+      if (seen.has(p.id)) throw new Error(`registro: "${id}" repete o parâmetro "${p.id}"`);
+      seen.add(p.id);
+    }
+    const e = Object.freeze(Object.assign({}, entry, { params: Object.freeze(params.slice()) }));
+    store[kind].set(id, e);
+    return e;
+  }
+
+  function get(kind, id) { return store[kind] ? store[kind].get(id) : undefined; }
+  function list(kind) { return store[kind] ? Array.from(store[kind].values()) : []; }
+
+  // Valores padrão dos parâmetros de uma entrada: { id: default }.
+  function defaults(entry) {
+    const o = {};
+    if (entry) for (const p of entry.params) o[p.id] = p.default;
+    return o;
+  }
+
+  S.registry = { KINDS, add, get, list, defaults };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/core/clock.js ---
+// core/clock.js — o único relógio de animação (decisão 9).
+// Tempo real (prévia): t avança com o relógio do navegador × velocidade.
+// Passo fixo (exportação de quadros): t = n / fps, sem acumular erro.
+(function (S) {
+  'use strict';
+  function create(opts) {
+    opts = opts || {};
+    const c = {
+      playing: opts.playing !== false,
+      speed: 1,
+      t: 0,
+      mode: 'realtime',
+      fps: 30,
+      frame: 0,
+      _last: null,
+      // Avança em tempo real. `nowMs` = performance.now() (ou um número de teste).
+      tick(nowMs) {
+        if (c.mode === 'fixed') return c.t;
+        if (c._last === null) c._last = nowMs;
+        const dt = Math.min(0.25, Math.max(0, (nowMs - c._last) / 1000));   // aba em segundo plano não dá salto
+        c._last = nowMs;
+        if (c.playing) c.t += dt * c.speed;
+        return c.t;
+      },
+      play() { c.playing = true; c._last = null; },
+      pause() { c.playing = false; },
+      toggle() { if (c.playing) c.pause(); else c.play(); return c.playing; },
+      restart() { c.t = 0; c.frame = 0; c._last = null; },
+      seek(t) { c.t = Math.max(0, t); c._last = null; },
+      setSpeed(s) { c.speed = Math.max(0, Math.min(8, s)); },
+      // Passo fixo: começa no quadro n (padrão 0); cada step() vai ao próximo.
+      startFixed(fps, n) { c.mode = 'fixed'; c.fps = fps; c.frame = n || 0; c.t = c.frame / fps; return c.t; },
+      step() { c.frame += 1; c.t = c.frame / c.fps; return c.t; },
+      stopFixed() { c.mode = 'realtime'; c._last = null; }
+    };
+    return c;
+  }
+  S.clock = { create };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/core/project.js ---
+// core/project.js — projeto do esquema 1 (doc 05 §b): padrão, declarações das seções e validação.
+// As seções daqui + os parâmetros das entradas do registro geram os painéis da interface (ADR-003).
+// Rótulos: doc 07. Salvar/abrir arquivo entra na 0.6; a validação já existe para o desfazer e os testes.
+(function (S) {
+  'use strict';
+  const P = S.params;
+  const SCHEMA = 1;
+
+  const ASPECTS = [
+    { value: 'source', label: 'Original' }, { value: '1:1', label: '1:1' }, { value: '4:5', label: '4:5' },
+    { value: '4:3', label: '4:3' }, { value: '3:4', label: '3:4' }, { value: '16:9', label: '16:9' },
+    { value: '9:16', label: '9:16' }, { value: 'A-land', label: 'A paisagem' }, { value: 'A-port', label: 'A retrato' },
+    { value: 'SD-640', label: '4:3 SD (640×480)' }
+  ];
+  // Largura ÷ altura de cada proporção (A = √2).
+  const RATIO = { '1:1': 1, '4:5': 0.8, '4:3': 4 / 3, '3:4': 0.75, '16:9': 16 / 9, '9:16': 9 / 16,
+    'A-land': Math.SQRT2, 'A-port': 1 / Math.SQRT2, 'SD-640': 4 / 3 };
+
+  // Seções fixas. `params` com `path` são parâmetros comuns; `ui` marca um componente especial da interface.
+  // A ordem e os nomes seguem o doc 07; `open` = aberta na primeira vez (doc 10 §2).
+  function buildSections() {
+    const ditherOptions = S.registry.list('dither').map((e) => ({ value: e.id, label: e.label, group: e.group || '' }));
+    const sec = [
+      { id: 'source', label: 'Fonte', side: 'left', open: true, items: [{ ui: 'source' }] },
+      { id: 'grid', label: 'Grade', side: 'left', items: [
+        { path: 'frame.aspect', type: 'enum', label: 'Proporção', default: 'source', options: ASPECTS },
+        { path: 'grid.cols', type: 'int', label: 'Colunas', min: 1, max: 400, step: 1, default: 120,
+          live: true, rand: true, randMin: 24, randMax: 200 },
+        { path: 'grid.auto', type: 'bool', label: 'Automático', default: true },
+        { path: 'grid.rows', type: 'int', label: 'Linhas', min: 1, max: 400, step: 1, default: 150,
+          disabledWhen: (p) => p.grid.auto, disabledWhy: 'Desligue Automático para escolher as linhas' },
+        { path: 'grid.kind', type: 'enum', label: 'Tipo de grade', hideLabel: true, ui: 'segmented', default: 'square',
+          options: [{ value: 'square', label: 'Regular' }, { value: 'hex', label: 'Hexagonal' }] },
+        { path: 'grid.scatter', type: 'num', label: 'Dispersão', min: 0, max: 1, step: 0.01, default: 0,
+          live: true, rand: true, randMin: 0, randMax: 0.4 }
+      ] },
+      { id: 'image', label: 'Imagem', side: 'left', items: [
+        { path: 'image.brightness', type: 'num', label: 'Brilho', min: -1, max: 1, step: 0.01, default: 0,
+          live: true, rand: true, randMin: -0.3, randMax: 0.3 },
+        { path: 'image.contrast', type: 'num', label: 'Contraste', min: -1, max: 1, step: 0.01, default: 0,
+          live: true, rand: true, randMin: -0.3, randMax: 0.6 },
+        { path: 'image.gamma', type: 'num', label: 'Gama', min: 0.1, max: 5, step: 0.01, default: 1,
+          live: true, rand: true, randMin: 0.5, randMax: 2 },
+        { path: 'image.bias', type: 'num', label: 'Viés', min: -0.5, max: 0.5, step: 0.01, default: 0,
+          live: true, rand: true, randMin: -0.2, randMax: 0.2 },
+        { path: 'image.invert', type: 'bool', label: 'Inverter', default: false }
+      ] },
+      { id: 'dither', label: 'Dithering', side: 'left', open: true, items: [
+        { path: 'dither.algo', type: 'enum', label: 'Método', default: 'threshold', ui: 'select',
+          options: ditherOptions.length ? ditherOptions : [{ value: 'threshold', label: 'Limiar' }] },
+        { ui: 'stageParams', kind: 'dither' }
+      ].concat(S.project && S.project.extraItems ? S.project.extraItems('dither') : []) },
+      { id: 'export', label: 'Exportar', side: 'right', open: true, items: [{ ui: 'export' }] }
+    ];
+    // Pedidos seguintes acrescentam seções (Módulos e tons, Movimento) por `extraSections`.
+    const extra = S.project && S.project.extraSections ? S.project.extraSections() : [];
+    for (const e of extra) {
+      const at = e.before ? sec.findIndex((s) => s.id === e.before) : sec.length;
+      sec.splice(at < 0 ? sec.length : at, 0, e.section);
+    }
+    return sec;
+  }
+
+  let cache = null, cacheKey = '';
+  function sections() {
+    const key = S.registry.KINDS.map((k) => S.registry.list(k).length).join(',') + '|' + extensions.length;
+    if (!cache || key !== cacheKey) { cache = buildSections(); cacheKey = key; }
+    return cache;
+  }
+
+  // Extensões: pedidos seguintes registram itens/seções aqui sem editar buildSections.
+  const extensions = [];
+  function extend(ext) { extensions.push(ext); cache = null; }
+  function extraItems(sectionId) {
+    return extensions.filter((e) => e.items && e.section === sectionId).flatMap((e) => e.items);
+  }
+  function extraSections() { return extensions.filter((e) => e.newSection).map((e) => ({ before: e.before, section: e.newSection })); }
+
+  function sectionParams() {
+    const out = [];
+    for (const s of sections()) for (const it of s.items) if (it.path) out.push(it);
+    return out;
+  }
+
+  // Parâmetros extras que não aparecem em nenhuma seção, mas existem no projeto (ex.: tamanho de exportação).
+  const HIDDEN = [
+    { path: 'frame.exportSize', type: 'int', label: 'Tamanho', min: 256, max: 4096, step: 1, default: 1080 },
+    { path: 'seed', type: 'int', label: 'Semente', min: 0, max: 4294967295, step: 1, default: 1987 }
+  ];
+
+  function levelDefault(module) { return { module: module || 'square', params: {}, color: null, original: false }; }
+
+  function defaults() {
+    const p = {
+      schema: SCHEMA,
+      app: 'SINAL ' + S.config.VERSION,
+      seed: 1987,
+      frame: { aspect: 'source', exportSize: 1080 },
+      source: { type: 'demo', media: null, name: '', params: {} },
+      grid: { cols: 120, rows: 150, auto: true, kind: 'square', scatter: 0 },
+      image: { brightness: 0, contrast: 0, gamma: 1, bias: 0, invert: false },
+      signal: { value: 100, floor: 0.5, keepEdge: true, edgeWidth: 1 },
+      dither: { algo: 'threshold', params: {} },
+      modules: {
+        size: 1, spacing: 0, overlap: 0, overlapX: 0, overlapY: 0, scaleMin: 1, scaleMax: 1,
+        levels: [levelDefault('none'), levelDefault('square')],
+        merge: { on: false, threshold: 0.9, block: 2 },
+        swap: { on: false, amount: 0.1, reach: 1, hold: 0.5, trigger: 'time', count: 0 }
+      },
+      ink: { base: 'screen', oneInk: true, ink: '#ffffff', background: '#000000' },
+      ui: { open: {}, exportCustom: false }
+    };
+    for (const s of sections()) if (s.open) p.ui.open[s.id] = true;
+    const d = S.registry.get('dither', p.dither.algo);
+    p.dither.params = S.registry.defaults(d);
+    for (const ext of extensions) if (ext.defaults) ext.defaults(p);
+    return p;
+  }
+
+  // Declaração do parâmetro num caminho (para limites, Sortear e resolve).
+  function declAt(path, project) {
+    const keys = path.split('.');
+    for (const d of sectionParams()) if (d.path === path) return d;
+    for (const d of HIDDEN) if (d.path === path) return d;
+    for (const ext of extensions) if (ext.decls) for (const d of ext.decls) if (d.path === path) return d;
+    if (keys[0] === 'dither' && keys[1] === 'params' && project) {
+      const e = S.registry.get('dither', project.dither.algo);
+      return e && e.params.find((p) => p.id === keys[2]);
+    }
+    if (keys[0] === 'source' && keys[1] === 'params' && project) {
+      const e = S.registry.get('source', project.source.type);
+      return e && e.params.find((p) => p.id === keys[2]);
+    }
+    if (keys[0] === 'modules' && keys[1] === 'levels' && keys[3] === 'params' && project) {
+      const lv = project.modules.levels[+keys[2]];
+      const e = lv && S.registry.get('module', lv.module);
+      return e && e.params.find((p) => p.id === keys[4]);
+    }
+    return undefined;
+  }
+
+  // Lista de todos os parâmetros do projeto atual com caminho e declaração (para Sortear e timeline).
+  function allParams(project) {
+    const out = [];
+    for (const d of sectionParams()) out.push({ path: d.path, decl: d });
+    for (const ext of extensions) if (ext.decls) for (const d of ext.decls) out.push({ path: d.path, decl: d });
+    const dith = S.registry.get('dither', project.dither.algo);
+    if (dith) for (const d of dith.params) out.push({ path: 'dither.params.' + d.id, decl: d });
+    const src = S.registry.get('source', project.source.type);
+    if (src) for (const d of src.params) out.push({ path: 'source.params.' + d.id, decl: d });
+    project.modules.levels.forEach((lv, i) => {
+      const m = S.registry.get('module', lv.module);
+      if (m) for (const d of m.params) out.push({ path: `modules.levels.${i}.params.${d.id}`, decl: d });
+    });
+    return out;
+  }
+
+  function projectError(code, msg) { const e = new Error(msg); e.code = code; return e; }
+
+  // Valida um objeto qualquer como projeto. Devolve { project, warnings } ou lança erro com `code`:
+  // 'not-project' (não é do SINAL) · 'newer' (esquema mais novo). Valores fora do limite são corrigidos (warnings).
+  function validate(input) {
+    if (!input || typeof input !== 'object' || Array.isArray(input) || input.schema === undefined) {
+      throw projectError('not-project', 'Não deu para abrir. Este arquivo não é um projeto do SINAL. O projeto atual continua aqui.');
+    }
+    if (typeof input.schema !== 'number' || input.schema > SCHEMA) {
+      throw projectError('newer', 'Este projeto foi salvo numa versão mais nova do SINAL. Atualize a página e tente de novo.');
+    }
+    const warnings = [];
+    let p = defaults();
+    const take = (path, decl) => {
+      const v = P.get(input, path);
+      if (v === undefined) return;
+      const r = P.coerce(decl, v);
+      if (r.changed) warnings.push(path);
+      p = P.setIn(p, path, r.value);
+    };
+    for (const d of sectionParams()) take(d.path, d);
+    for (const d of HIDDEN) take(d.path, d);
+    for (const ext of extensions) if (ext.decls) for (const d of ext.decls) take(d.path, d);
+
+    // Estágios: o id precisa existir no registro; parâmetros pela declaração da entrada.
+    const stage = (kind, path) => {
+      const e = S.registry.get(kind, p[path].type || p[path].algo);
+      if (!e) return;
+      const given = (input[path] && input[path].params) || {};
+      const out = S.registry.defaults(e);
+      for (const d of e.params) {
+        if (given[d.id] === undefined) continue;
+        const r = P.coerce(d, given[d.id]);
+        if (r.changed) warnings.push(`${path}.params.${d.id}`);
+        out[d.id] = r.value;
+      }
+      p = P.setIn(p, path + '.params', out);
+    };
+    if (input.source && typeof input.source === 'object') {
+      const t = input.source.type;
+      if (S.registry.get('source', t)) p = P.setIn(p, 'source.type', t);
+      else if (t !== undefined && S.registry.list('source').length) warnings.push('source.type');
+      if (typeof input.source.media === 'string' || input.source.media === null) p = P.setIn(p, 'source.media', input.source.media);
+      if (typeof input.source.name === 'string') p = P.setIn(p, 'source.name', input.source.name.slice(0, 200));
+    }
+    stage('source', 'source');
+    stage('dither', 'dither');
+
+    // Níveis de tom (2–16).
+    const lv = input.modules && input.modules.levels;
+    if (lv !== undefined) {
+      if (!Array.isArray(lv)) warnings.push('modules.levels');
+      else {
+        const list = lv.slice(0, S.config.MAX_LEVELS).map((l, i) => {
+          const o = levelDefault(i === 0 ? 'none' : 'square');
+          if (!l || typeof l !== 'object') { warnings.push(`modules.levels.${i}`); return o; }
+          const known = l.module === 'none' || S.registry.get('module', l.module) || /^upload:[a-z0-9-]+$/.test(String(l.module));
+          if (known || (typeof l.module === 'string' && !S.registry.list('module').length)) o.module = l.module;
+          else warnings.push(`modules.levels.${i}.module`);
+          const e = S.registry.get('module', o.module);
+          o.params = S.registry.defaults(e);
+          if (e && l.params) for (const d of e.params) if (l.params[d.id] !== undefined) o.params[d.id] = P.coerce(d, l.params[d.id]).value;
+          const c = P.coerce({ path: 'c', type: 'color', label: 'Cor', default: null, nullable: true }, l.color === undefined ? null : l.color);
+          o.color = c.value;
+          o.original = l.original === true;
+          if (typeof l.asset === 'string') o.asset = l.asset;
+          return o;
+        });
+        while (list.length < S.config.MIN_LEVELS) list.push(levelDefault('square'));
+        if (lv.length > S.config.MAX_LEVELS) warnings.push('modules.levels');
+        p = P.setIn(p, 'modules.levels', list);
+      }
+    }
+    // Tinta (interface completa na 0.6).
+    if (input.ink && typeof input.ink === 'object') {
+      for (const k of ['ink', 'background']) {
+        const v = input.ink[k];
+        if (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)) p = P.setIn(p, 'ink.' + k, v.toLowerCase());
+      }
+      if (typeof input.ink.oneInk === 'boolean') p = P.setIn(p, 'ink.oneInk', input.ink.oneInk);
+    }
+    if (input.ui && input.ui.open && typeof input.ui.open === 'object') {
+      const open = {};
+      for (const k of Object.keys(input.ui.open)) if (input.ui.open[k] === true && /^[a-z]+$/.test(k)) open[k] = true;
+      p = P.setIn(p, 'ui.open', open);
+    }
+    return { project: p, warnings };
+  }
+
+  // Proporção efetiva (largura ÷ altura) do quadro.
+  function aspectRatio(project, sourceRatio) {
+    const a = project.frame.aspect;
+    if (a === 'source') return sourceRatio > 0 ? sourceRatio : 0.8;
+    return RATIO[a] || 1;
+  }
+
+  // Colunas e linhas efetivas. `cols` já resolvido (pode estar em movimento).
+  function gridSize(cols, rowsManual, auto, ratio) {
+    const c = Math.max(1, Math.min(S.config.MAX_COLS, Math.round(cols)));
+    const r = auto ? Math.round(c / ratio) : Math.round(rowsManual);
+    return { cols: c, rows: Math.max(1, Math.min(S.config.MAX_ROWS, r)) };
+  }
+
+  S.project = { SCHEMA, ASPECTS, RATIO, sections, sectionParams, extend, extraItems, extraSections, defaults, declAt,
+    allParams, validate, aspectRatio, gridSize, levelDefault, HIDDEN };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/core/resolve.js ---
+// core/resolve.js — resolve(projeto, t) → estado do quadro (doc 05 §d).
+// Cada parâmetro vivo vira número no tempo t; o resultado é um objeto novo e congelado.
+// O projeto nunca é alterado: "restaurar valores" não existe porque nada foi mudado.
+(function (S) {
+  'use strict';
+  const declCache = new WeakMap();   // projeto → Map(caminho → declaração)
+
+  function declFor(project, path) {
+    let m = declCache.get(project);
+    if (!m) { m = new Map(); declCache.set(project, m); }
+    if (!m.has(path)) m.set(path, S.project.declAt(path, project) || null);
+    return m.get(path);
+  }
+
+  function resolve(project, t, env) {
+    env = env || {};
+    const seed = project.seed >>> 0;
+    const bpm = 120;
+    let moving = false;
+    function walk(v, path) {
+      if (S.live.isMotion(v)) {
+        moving = true;
+        const decl = declFor(project, path);
+        return S.live.evaluate(v, t, { seed, bpm, path, decl, luma: env.luma });
+      }
+      if (Array.isArray(v)) return v.map((x, i) => walk(x, path ? path + '.' + i : String(i)));
+      if (v && typeof v === 'object') {
+        const o = {};
+        for (const k of Object.keys(v)) o[k] = walk(v[k], path ? path + '.' + k : k);
+        return o;
+      }
+      return v;
+    }
+    const state = walk(project, '');
+    state.t = t;
+    state.moving = moving;   // algum parâmetro em movimento? (o pipeline usa para saber se precisa recalcular)
+    return S.params.deepFreeze(state);
+  }
+
+  // Lista dos caminhos em movimento (para a interface mostrar "~").
+  function movingPaths(project) {
+    const out = [];
+    (function walk(v, path) {
+      if (S.live.isMotion(v)) { out.push(path); return; }
+      if (v && typeof v === 'object') for (const k of Object.keys(v)) walk(v[k], path ? path + '.' + k : k);
+    })(project, '');
+    return out;
+  }
+
+  S.resolve = { resolve, movingPaths };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/core/history.js ---
+// core/history.js — desfazer/refazer (doc 10 §5). Guarda instantâneos do projeto (objetos congelados,
+// com partes compartilhadas, então cada passo custa pouco). Um gesto contínuo (arrastar um slider) = um passo.
+(function (S) {
+  'use strict';
+  function create(initial, opts) {
+    opts = opts || {};
+    const limit = opts.limit || S.config.HISTORY_LIMIT;
+    const onDrop = opts.onDrop || function () {};
+    const h = {
+      present: initial,
+      past: [],      // { project, label }
+      future: [],
+      gestureBase: null,
+      // Ação comum: o estado atual vai para o passado.
+      commit(next, label) {
+        if (next === h.present) return false;
+        if (h.gestureBase) { h.present = next; return true; }   // dentro de um gesto: só atualiza
+        h.past.push({ project: h.present, label: label || '' });
+        h.present = next;
+        h._clearFuture();
+        h._trim();
+        return true;
+      },
+      // Muda o estado atual sem criar passo (estado da interface, ex.: seção aberta).
+      replace(next) { h.present = next; },
+      begin() { if (!h.gestureBase) h.gestureBase = { project: h.present }; },
+      end(label) {
+        const g = h.gestureBase;
+        h.gestureBase = null;
+        if (!g || g.project === h.present) return false;
+        h.past.push({ project: g.project, label: label || '' });
+        h._clearFuture();
+        h._trim();
+        return true;
+      },
+      undo() {
+        if (h.gestureBase) h.end();
+        const e = h.past.pop();
+        if (!e) return null;
+        h.future.push({ project: h.present, label: e.label });
+        h.present = e.project;
+        return e.label;
+      },
+      redo() {
+        const e = h.future.pop();
+        if (!e) return null;
+        h.past.push({ project: h.present, label: e.label });
+        h.present = e.project;
+        return e.label;
+      },
+      canUndo: () => h.past.length > 0,
+      canRedo: () => h.future.length > 0,
+      all: () => h.past.map((e) => e.project).concat([h.present], h.future.map((e) => e.project)),
+      _clearFuture() { if (h.future.length) { const f = h.future; h.future = []; onDrop(f.map((e) => e.project)); } },
+      _trim() { if (h.past.length > limit) onDrop(h.past.splice(0, h.past.length - limit).map((e) => e.project)); }
+    };
+    return h;
+  }
+  S.history = { create };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/app.js ---
+// app.js — a ponte entre interface e render (doc 05 §a). Dono do projeto, do histórico, do relógio, das mídias
+// e do loop requestAnimationFrame. A UI só chama app.dispatch(...) e lê app.getState(); o render só recebe
+// o estado do quadro e um alvo.
+(function (S) {
+  'use strict';
+  const P = S.params;
+
+  const app = {
+    debug: false,
+    history: null,
+    clock: null,
+    frameState: null,
+    fps: 0,
+    lastFrameMs: 0,
+    stats: null,
+    gesture: false,          // um gesto contínuo está acontecendo (arrastar)
+    media: new Map(),        // id → { kind, name, el, url, w, h, dispose() }
+    _listeners: new Set(),
+    _canvas: null,
+    _strip: null,
+    _raf: 0,
+    _denseWarned: false,
+
+    init(opts) {
+      opts = opts || {};
+      app.history = S.history.create(P.deepFreeze(S.project.defaults()), { onDrop: () => app._gcMedia() });
+      app.clock = S.clock.create({ playing: opts.playing !== false });
+      if (S.pipeline) app.pipeline = S.pipeline.create({ media: (id) => app.media.get(id) });
+      app._loop = app._loop.bind(app);
+      app._raf = requestAnimationFrame(app._loop);
+      window.addEventListener('pagehide', () => app._stopLiveMedia());
+      return app;
+    },
+
+    get project() { return app.history.present; },
+
+    subscribe(fn) { app._listeners.add(fn); return () => app._listeners.delete(fn); },
+    emit(type, data) { for (const fn of app._listeners) { try { fn(type, data); } catch (e) { console.error(e); } } },
+    notice(text, opts) { app.emit('notice', Object.assign({ text }, opts || {})); },
+
+    attachCanvas(canvas) { app._canvas = canvas; app.invalidate(); },
+    attachStrip(canvas) { app._strip = canvas; app.invalidate(); },
+    invalidate() { app._dirty = true; },
+
+    getState() {
+      const p = app.project;
+      return {
+        project: p,
+        frame: app.frameState,
+        t: app.clock.t,
+        playing: app.clock.playing,
+        speed: app.clock.speed,
+        fps: app.fps,
+        stats: app.stats,
+        size: app.pipeline ? app.pipeline.lastSize : null,
+        canUndo: app.history.canUndo(),
+        canRedo: app.history.canRedo(),
+        moving: S.resolve.movingPaths(p)
+      };
+    },
+
+    // Ações. { type, ... }. Toda mudança de projeto passa por aqui (e pelo histórico).
+    dispatch(a) {
+      const h = app.history;
+      switch (a.type) {
+        case 'set': {
+          const decl = S.project.declAt(a.path, app.project);
+          let v = a.value;
+          if (decl && !a.raw) {
+            const cur = P.get(app.project, a.path);
+            if (S.live.isMotion(cur) && typeof v === 'number') v = S.live.setBase(cur, P.clamp(decl, v));
+            else v = P.coerce(decl, v).value;
+          }
+          if (a.gesture === 'begin') { h.begin(); app.gesture = true; }
+          const changed = P.get(app.project, a.path) !== v;
+          if (changed) h.commit(P.deepFreeze(P.setIn(app.project, a.path, v)), a.label || a.path);
+          if (a.gesture === 'end') { h.end(a.label || a.path); app.gesture = false; }
+          if (changed || a.gesture) app._changed();
+          break;
+        }
+        case 'begin': h.begin(); app.gesture = true; break;
+        case 'end': h.end(a.label); app.gesture = false; app._changed(); break;
+        case 'apply': {
+          const next = a.fn(app.project);
+          if (next && next !== app.project) {
+            if (a.history === false) h.replace(P.deepFreeze(next));
+            else h.commit(P.deepFreeze(next), a.label || '');
+            app._changed();
+          }
+          break;
+        }
+        case 'ui': h.replace(P.deepFreeze(P.setIn(app.project, a.path, a.value))); app.emit('project'); break;
+        case 'undo': if (h.undo() !== null) app._changed(); break;
+        case 'redo': if (h.redo() !== null) app._changed(); break;
+        case 'play': app.clock.play(); app.emit('transport'); break;
+        case 'pause': app.clock.pause(); app.emit('transport'); break;
+        case 'toggle': app.clock.toggle(); app.emit('transport'); break;
+        case 'restart': app.clock.restart(); app.emit('transport'); app.invalidate(); break;
+        case 'speed': app.clock.setSpeed(a.value); app.emit('transport'); break;
+        default: console.warn('ação desconhecida', a.type);
+      }
+    },
+
+    _changed() {
+      app._syncMedia();
+      app.invalidate();
+      app.emit('project');
+    },
+
+    // Mídia: a fonte atual pode precisar começar (câmera) ou tocar (vídeo); as outras param.
+    _syncMedia() {
+      const cur = app.project.source.media;
+      for (const [id, m] of app.media) {
+        if (id === cur) { if (m.resume) m.resume(app.clock); }
+        else if (m.suspend) m.suspend();
+      }
+    },
+    _stopLiveMedia() { for (const m of app.media.values()) if (m.suspend) m.suspend(true); },
+
+    // Revoga mídias que nenhum passo do histórico usa mais (decisão 12).
+    _gcMedia() {
+      const used = new Set(app.history.all().map((p) => p.source.media).filter(Boolean));
+      for (const p of app.history.all()) for (const l of p.modules.levels) if (l.asset) used.add(l.asset);
+      for (const [id, m] of app.media) if (!used.has(id)) { if (m.dispose) m.dispose(); app.media.delete(id); }
+    },
+
+    addMedia(m) {
+      const id = m.id || ('m' + Date.now().toString(36) + Math.floor(performance.now() * 1000).toString(36));
+      m.id = id;
+      app.media.set(id, m);
+      return id;
+    },
+
+    _loop(now) {
+      app._raf = requestAnimationFrame(app._loop);
+      const t0 = performance.now();
+      const t = app.clock.tick(now);
+      const st = S.resolve.resolve(app.project, t);
+      app.frameState = st;
+      if (app.pipeline && app._canvas) {
+        const r = app.pipeline.render(st, app._canvas, {
+          gesture: app.gesture, slow: app.lastFrameMs > S.config.SLOW_FRAME_MS, force: app._dirty, debug: app.debug
+        });
+        if (app._strip && app.pipeline.renderStrip) app.pipeline.renderStrip(st, app._strip, { force: app._dirty || r.drew });
+        app.stats = r.stats;
+        app._dirty = false;
+        if (r.dense && !app._denseWarned) {
+          app._denseWarned = true;
+          app.notice('Grade densa: a prévia pode ficar lenta. A exportação não muda.');
+        }
+      }
+      const dt = performance.now() - t0;
+      app.lastFrameMs = dt;
+      // fps aproximado (média móvel do intervalo entre quadros)
+      if (app._prev) {
+        const inst = 1000 / Math.max(1, now - app._prev);
+        app.fps = app.fps ? app.fps * 0.9 + inst * 0.1 : inst;
+      }
+      app._prev = now;
+      app.emit('frame', st);
+    }
+  };
+
+  S.app = app;
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/main.js ---
+// main.js — inicia o SINAL depois que todos os scripts carregaram (último <script> do dev.html).
+(function (S) {
+  'use strict';
+  function start() {
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    S.app.init({ playing: !reduce });
+    if (S.ui && S.ui.mount) S.ui.mount(document.getElementById('app'), { reducedMotion: reduce });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})(window.SINAL = window.SINAL || {});
+
+</script>
 </body>
 </html>

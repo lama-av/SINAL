@@ -226,7 +226,7 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
     `node tests/logic_test.mjs` → 4 passaram.
 
 ### #003 — Núcleo: registro, parâmetros, relógio, resolve, projeto, histórico
-- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.2.0
+- **Status:** Feito · **Prioridade:** P1 · **Versão alvo:** 0.2.0
 - **Origem:** doc 05 §a, §b, §d; ADR-002, ADR-003
 - **O que fazer:**
   - `core/registry.js` e `core/params.js` (tipos `num`, `int`, `bool`, `enum`, `color`, `text`, `file`).
@@ -239,10 +239,20 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
     Shift+Ctrl/Cmd+Z.
   - `app.js`: `dispatch({tipo, caminho, valor})`, `getState()`, loop `requestAnimationFrame`.
 - **Pronto quando:**
-  - [ ] L5, L6, L7 e L25 passam
-  - [ ] `SINAL.app` no console mostra projeto, relógio e histórico
+  - [x] L5, L6, L7 e L25 passam
+  - [x] `SINAL.app` no console mostra projeto, relógio e histórico
 - **Arquivos prováveis:** `src/core/*`, `src/app.js`, `tests/logic_test.mjs`
-- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+- **Resposta do VS Code:**
+  - **O que mudou:** `core/params.js` (tipos `num`, `int`, `bool`, `enum`, `color`, `text`, `file`; limites, caminhos,
+    formato com vírgula), `core/registry.js`, `core/live.js` (valida todos os formatos do doc 05, inclusive pista
+    dentro de um campo da fonte com um nível só; nesta versão avalia só número fixo, as fontes devolvem o valor de
+    repouso), `core/clock.js` (tempo real, pausa, reiniciar, velocidade, passo fixo), `core/resolve.js` (estado do
+    quadro congelado), `core/project.js` (projeto padrão do esquema 1, declarações das seções, validação com códigos
+    `not-project`/`newer`), `core/history.js` (100 passos, gesto agrupado com `begin/end`), `app.js` (`dispatch`,
+    `getState`, `subscribe`, loop `requestAnimationFrame`, mídias revogadas quando saem do histórico), `main.js`.
+  - **Atalhos Ctrl/Cmd+Z:** a lógica está no `history`/`app`; as teclas entram com a interface no #005.
+  - **Testes:** L5, L6, L7, L25 + parâmetro vivo, projeto e relógio → 11 passaram.
+  - **O que testar:** no console do `dev.html`, `SINAL.app.project`, `SINAL.app.clock`, `SINAL.app.history`.
 
 ### #004 — Pipeline, demo e Limiar
 - **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.2.0

@@ -16,7 +16,7 @@ const DOM_FILES = new Set([
   'src/sources/image.js', 'src/sources/video.js', 'src/sources/camera.js', 'src/io/files-dom.js',
   'src/io/png-export.js', 'src/app.js', 'src/main.js'
 ]);
-const isDom = (p) => DOM_FILES.has(p) || p.startsWith('src/ui/') || p.startsWith('src/render/modules/');
+const isDom = (p) => DOM_FILES.has(p) || p.startsWith('src/ui/');
 
 function scriptsFromDev() {
   const html = read('dev.html');

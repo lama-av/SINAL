@@ -16,6 +16,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - Doc 07 alinhado ao 10: confirmações viraram avisos com Desfazer; "Sorteio anterior/seguinte"; atalhos M e Shift+R.
 - `HANDOFF.md` e `CLAUDE.md` apontam para os quatro documentos.
 - Base do código: `dev.html`, `src/config.js` (versão 0.2.0), utilitários (`prng`, `ease`, `noise`, `lru`), testes L1–L4 e verificação automática no navegador (#002).
+- Núcleo: registro de estágios, parâmetros declarados, parâmetro vivo (formato completo), relógio único, estado do quadro congelado, projeto do esquema 1 e desfazer/refazer com gesto agrupado (#003).
 
 ### Mudado
 - **Produção liberada:** pedidos #002–#017 (0.2.0 → 0.4.0) no `HANDOFF.md`, com parada no #017.
