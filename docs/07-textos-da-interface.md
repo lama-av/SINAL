@@ -227,3 +227,7 @@ Textos que a produção precisou e que não estavam acima. Mesmas regras de escr
 | Erro: vídeo solto num nível | Use uma imagem (SVG, PNG ou WebP) como módulo. | #013 |
 | Linha do nível: voltar a usar a tinta | Tinta (dica: "Usar a tinta") | #014 |
 | Rodapé dos níveis | Restaurar níveis padrão | #014 |
+| Troca aleatória: quando troca (segmentos) | Trocar: Por tempo · Manual | #015 |
+| Botão no modo Manual, com a contagem | Trocar agora (Q) · 7 | #015 |
+| Dica da troca aleatória desligada | Ligue Troca aleatória e use 3 níveis ou mais · Só com a troca Por tempo | #015 |
+| Dica do Limite desligado | Ligue Fundir áreas fortes | #015 |

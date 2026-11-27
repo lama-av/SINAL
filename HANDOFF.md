@@ -604,15 +604,29 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
     Explorer direto na linha de um nível; Cor original; Restaurar níveis padrão e Desfazer.
 
 ### #015 — Fusão de áreas fortes e troca aleatória estável
-- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.4.0
+- **Status:** Feito · **Prioridade:** P1 · **Versão alvo:** 0.4.0
 - **Origem:** brief §6; decisão do chat nº 6; doc 10 §3.6
 - **O que fazer:** `render/post.js`: fusão em blocos 2×2, 3×3, 4×4 acima de um limite; troca aleatória com
   Quantidade, Alcance, Espera; modo por tempo ou manual (tecla Q e botão "Trocar agora · n"). Estável entre trocas.
 - **Pronto quando:**
-  - [ ] L14 e L15 passam
-  - [ ] M13b passa (inclusive o botão no celular)
+  - [x] L14 e L15 passam
+  - [x] M13b passa (inclusive o botão no celular)
 - **Arquivos prováveis:** `src/render/post.js`
-- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+- **Resposta do VS Code:**
+  - **O que mudou:** `render/post.js`: **Fundir áreas fortes** (blocos alinhados de 2×2, 3×3 ou 4×4 com todas as
+    células no nível mais alto e tom ≥ Limite viram um módulo grande) e **Troca aleatória** (Quantidade, Alcance,
+    Espera) com o sorteio preso a semente + período (tempo ÷ Espera, mais a contagem da tecla Q): o arranjo fica
+    parado até a próxima troca. Modo **Por tempo** ou **Manual**; tecla **Q** e botão **"Trocar agora (Q) · n"**
+    (`ui/swap.js`). A contagem não entra no desfazer (é gesto de performance, como tocar/pausar).
+  - **Troca precisa de 3 níveis ou mais** (com 2 só existe um nível aceso); os controles ficam desligados com o motivo.
+  - **Conferido no navegador** (demo pausada, 4 níveis): canvas idêntico por 0,7 s entre toques; Q muda o arranjo e
+    ele fica parado de novo; Por tempo muda depois da Espera. No celular (375 px) o botão aparece com 40 px de altura e
+    funciona com toque.
+  - **Testes:** L14 (bloco 4×4 vira um módulo; área abaixo do limite não funde) e L15 (estável no período, muda no
+    seguinte, Manual só muda a cada toque) → 28 passaram.
+  - **O que testar (Chrome e celular):** M13b: Níveis em 4 com módulos diferentes, Troca aleatória ligada em Manual;
+    apertar Q e o botão "Trocar agora" (no celular, tocar); conferir que nada pisca entre trocas. Fundir áreas fortes
+    numa imagem com áreas claras grandes.
 
 ### #016 — Controles vivos: LFO, ruído, semente e Sortear
 - **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.4.0

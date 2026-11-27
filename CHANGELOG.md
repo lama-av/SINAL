@@ -8,6 +8,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 ### Adicionado
 - Módulos Ponto, Tríade RGB, Varredura, Cruz, Glifo e Próprio (SVG/PNG/WebP); Tamanho, Espaçamento, Sobreposição e Escala pelo tom; caminho rápido por padrão para módulos de tamanho igual (#013).
 - Níveis de tom de 2 a 16, cor própria ou a tinta, Cor original, Remover módulo, arrastar arquivo na linha do nível, Restaurar níveis padrão com Desfazer (#014).
+- Fundir áreas fortes (blocos 2×2, 3×3, 4×4) e Troca aleatória estável por tempo ou manual, com a tecla Q e o botão Trocar agora (#015).
 
 ## [0.3.0] — 2026-11-27
 

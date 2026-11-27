@@ -18,6 +18,9 @@
 
   // Seções fixas. `params` com `path` são parâmetros comuns; `ui` marca um componente especial da interface.
   // A ordem e os nomes seguem o doc 07; `open` = aberta na primeira vez (doc 10 §2).
+  const swapOff = (p) => !p.modules.swap.on || p.modules.levels.length < 3;
+  const SWAP_WHY = 'Ligue Troca aleatória e use 3 níveis ou mais';
+
   function buildSections() {
     const ditherOptions = S.registry.list('dither').map((e) => ({ value: e.id, label: e.label, group: e.group || '' }));
     const sec = [
@@ -80,7 +83,23 @@
         { path: 'modules.scaleMin', type: 'num', label: 'Escala mínima', min: 0, max: 4, step: 0.01, default: 1, live: true,
           rand: true, randMin: 0, randMax: 1 },
         { path: 'modules.scaleMax', type: 'num', label: 'Escala máxima', min: 0, max: 4, step: 0.01, default: 1, live: true,
-          rand: true, randMin: 0.5, randMax: 2 }
+          rand: true, randMin: 0.5, randMax: 2 },
+        { path: 'modules.merge.on', type: 'bool', label: 'Fundir áreas fortes', default: false },
+        { path: 'modules.merge.block', type: 'enum', label: 'Bloco', ui: 'segmented', default: 2,
+          options: [{ value: 2, label: '2×2' }, { value: 3, label: '3×3' }, { value: 4, label: '4×4' }] },
+        { path: 'modules.merge.threshold', type: 'num', label: 'Limite', min: 0, max: 1, step: 0.01, default: 0.9,
+          live: true, rand: true, randMin: 0.6, randMax: 1, disabledWhen: (p) => !p.modules.merge.on,
+          disabledWhy: 'Ligue Fundir áreas fortes' },
+        { path: 'modules.swap.on', type: 'bool', label: 'Troca aleatória', default: false },
+        { path: 'modules.swap.amount', type: 'num', label: 'Quantidade', min: 0, max: 1, step: 0.01, default: 0.1,
+          live: true, rand: true, randMin: 0, randMax: 0.5, disabledWhen: swapOff, disabledWhy: SWAP_WHY },
+        { path: 'modules.swap.reach', type: 'int', label: 'Alcance', min: 1, max: 15, step: 1, default: 1,
+          rand: true, randMin: 1, randMax: 3, disabledWhen: swapOff, disabledWhy: SWAP_WHY },
+        { path: 'modules.swap.hold', type: 'num', label: 'Espera', min: 0.05, max: 10, step: 0.05, default: 0.5,
+          disabledWhen: (p) => swapOff(p) || p.modules.swap.trigger !== 'time', disabledWhy: 'Só com a troca Por tempo' },
+        { path: 'modules.swap.trigger', type: 'enum', label: 'Trocar', ui: 'segmented', default: 'time',
+          options: [{ value: 'time', label: 'Por tempo' }, { value: 'manual', label: 'Manual' }] },
+        { ui: 'swapNow' }
       ].concat(S.project && S.project.extraItems ? S.project.extraItems('modules') : []) },
       { id: 'export', label: 'Exportar', side: 'right', open: true, items: [{ ui: 'export' }] }
     ];
@@ -117,7 +136,8 @@
   // Parâmetros extras que não aparecem em nenhuma seção, mas existem no projeto (ex.: tamanho de exportação).
   const HIDDEN = [
     { path: 'frame.exportSize', type: 'int', label: 'Tamanho', min: 256, max: 4096, step: 1, default: 1080 },
-    { path: 'seed', type: 'int', label: 'Semente', min: 0, max: 4294967295, step: 1, default: 1987 }
+    { path: 'seed', type: 'int', label: 'Semente', min: 0, max: 4294967295, step: 1, default: 1987 },
+    { path: 'modules.swap.count', type: 'int', label: 'Trocas', min: 0, max: 1000000000, step: 1, default: 0 }
   ];
 
   function levelDefault(module) { return { module: module || 'square', params: {}, color: null, original: false }; }

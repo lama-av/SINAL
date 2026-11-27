@@ -750,6 +750,9 @@ input.cor::-webkit-color-swatch { border: 0; }
 
   // Seções fixas. `params` com `path` são parâmetros comuns; `ui` marca um componente especial da interface.
   // A ordem e os nomes seguem o doc 07; `open` = aberta na primeira vez (doc 10 §2).
+  const swapOff = (p) => !p.modules.swap.on || p.modules.levels.length < 3;
+  const SWAP_WHY = 'Ligue Troca aleatória e use 3 níveis ou mais';
+
   function buildSections() {
     const ditherOptions = S.registry.list('dither').map((e) => ({ value: e.id, label: e.label, group: e.group || '' }));
     const sec = [
@@ -812,7 +815,23 @@ input.cor::-webkit-color-swatch { border: 0; }
         { path: 'modules.scaleMin', type: 'num', label: 'Escala mínima', min: 0, max: 4, step: 0.01, default: 1, live: true,
           rand: true, randMin: 0, randMax: 1 },
         { path: 'modules.scaleMax', type: 'num', label: 'Escala máxima', min: 0, max: 4, step: 0.01, default: 1, live: true,
-          rand: true, randMin: 0.5, randMax: 2 }
+          rand: true, randMin: 0.5, randMax: 2 },
+        { path: 'modules.merge.on', type: 'bool', label: 'Fundir áreas fortes', default: false },
+        { path: 'modules.merge.block', type: 'enum', label: 'Bloco', ui: 'segmented', default: 2,
+          options: [{ value: 2, label: '2×2' }, { value: 3, label: '3×3' }, { value: 4, label: '4×4' }] },
+        { path: 'modules.merge.threshold', type: 'num', label: 'Limite', min: 0, max: 1, step: 0.01, default: 0.9,
+          live: true, rand: true, randMin: 0.6, randMax: 1, disabledWhen: (p) => !p.modules.merge.on,
+          disabledWhy: 'Ligue Fundir áreas fortes' },
+        { path: 'modules.swap.on', type: 'bool', label: 'Troca aleatória', default: false },
+        { path: 'modules.swap.amount', type: 'num', label: 'Quantidade', min: 0, max: 1, step: 0.01, default: 0.1,
+          live: true, rand: true, randMin: 0, randMax: 0.5, disabledWhen: swapOff, disabledWhy: SWAP_WHY },
+        { path: 'modules.swap.reach', type: 'int', label: 'Alcance', min: 1, max: 15, step: 1, default: 1,
+          rand: true, randMin: 1, randMax: 3, disabledWhen: swapOff, disabledWhy: SWAP_WHY },
+        { path: 'modules.swap.hold', type: 'num', label: 'Espera', min: 0.05, max: 10, step: 0.05, default: 0.5,
+          disabledWhen: (p) => swapOff(p) || p.modules.swap.trigger !== 'time', disabledWhy: 'Só com a troca Por tempo' },
+        { path: 'modules.swap.trigger', type: 'enum', label: 'Trocar', ui: 'segmented', default: 'time',
+          options: [{ value: 'time', label: 'Por tempo' }, { value: 'manual', label: 'Manual' }] },
+        { ui: 'swapNow' }
       ].concat(S.project && S.project.extraItems ? S.project.extraItems('modules') : []) },
       { id: 'export', label: 'Exportar', side: 'right', open: true, items: [{ ui: 'export' }] }
     ];
@@ -849,7 +868,8 @@ input.cor::-webkit-color-swatch { border: 0; }
   // Parâmetros extras que não aparecem em nenhuma seção, mas existem no projeto (ex.: tamanho de exportação).
   const HIDDEN = [
     { path: 'frame.exportSize', type: 'int', label: 'Tamanho', min: 256, max: 4096, step: 1, default: 1080 },
-    { path: 'seed', type: 'int', label: 'Semente', min: 0, max: 4294967295, step: 1, default: 1987 }
+    { path: 'seed', type: 'int', label: 'Semente', min: 0, max: 4294967295, step: 1, default: 1987 },
+    { path: 'modules.swap.count', type: 'int', label: 'Trocas', min: 0, max: 1000000000, step: 1, default: 0 }
   ];
 
   function levelDefault(module) { return { module: module || 'square', params: {}, color: null, original: false }; }
@@ -1551,6 +1571,77 @@ input.cor::-webkit-color-swatch { border: 0; }
     return l;
   }
   S.drawlist = { create, ensure };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/render/post.js ---
+// render/post.js — estágio 6 (depois do dithering):
+// • Fundir áreas fortes: blocos alinhados de B×B (2, 3 ou 4) com todas as células no nível mais alto e tom ≥ Limite
+//   viram um módulo só, grande. Alinhados à grade → determinístico.
+// • Troca aleatória estável: uma parte das células acesas (Quantidade) troca de nível por um vizinho até Alcance
+//   níveis de distância. O sorteio usa semente + "período" (tempo ÷ Espera, mais o contador da tecla Q), então o
+//   arranjo fica parado até a próxima troca: nada pisca a cada quadro.
+(function (S) {
+  'use strict';
+  const { hash, hash01 } = S.prng;
+
+  function period(st) {
+    const sw = st.modules.swap;
+    if (!sw || !sw.on) return 0;
+    const timed = sw.trigger === 'time' ? Math.floor(st.t / Math.max(0.05, sw.hold)) : 0;
+    return timed * 7919 + (sw.count | 0);
+  }
+
+  function apply(level, tone, cols, rows, L, st, per, out) {
+    const n = cols * rows;
+    if (!out || out.level.length !== n) out = { level: new Uint8Array(n), blockBuf: new Uint8Array(n), block: null };
+    const lv = out.level;
+    lv.set(level.length === n ? level : level.subarray(0, n));
+    const mg = st.modules.merge, sw = st.modules.swap;
+    const seed = st.seed >>> 0;
+    out.block = null;
+
+    if (sw && sw.on && L >= 3) {
+      const amount = sw.amount, reach = Math.max(1, Math.round(sw.reach));
+      for (let i = 0; i < n; i++) {
+        const v = lv[i];
+        if (!v) continue;
+        if (hash01(seed, i, per, 77) >= amount) continue;
+        const off = 1 + Math.floor(hash01(seed, i, per, 78) * reach);
+        const sign = hash(seed, i, per, 79) & 1 ? 1 : -1;
+        let nv = v + sign * off;
+        if (nv < 1 || nv > L - 1) nv = v - sign * off;
+        if (nv >= 1 && nv <= L - 1) lv[i] = nv;
+      }
+    }
+
+    if (mg && mg.on) {
+      const B = mg.block, th = mg.threshold, top = L - 1;
+      const bl = out.blockBuf;
+      bl.fill(0);
+      let any = false;
+      for (let r0 = 0; r0 + B <= rows; r0 += B) {
+        for (let c0 = 0; c0 + B <= cols; c0 += B) {
+          let ok = true;
+          for (let y = r0; y < r0 + B && ok; y++) {
+            for (let x = c0; x < c0 + B; x++) {
+              const i = y * cols + x;
+              if (lv[i] !== top || tone[i] < th) { ok = false; break; }
+            }
+          }
+          if (!ok) continue;
+          any = true;
+          for (let y = r0; y < r0 + B; y++) for (let x = c0; x < c0 + B; x++) bl[y * cols + x] = 1;
+          bl[r0 * cols + c0] = B;
+        }
+      }
+      if (any) out.block = bl;
+    }
+    return out;
+  }
+
+  S.post = { period, apply };
 })(window.SINAL = window.SINAL || {});
 
 </script>
@@ -3944,6 +4035,41 @@ input.cor::-webkit-color-swatch { border: 0; }
     }
     return { el, update };
   };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/ui/swap.js ---
+// ui/swap.js — botão "Trocar agora (Q)" da troca aleatória (doc 10 §3.6). Cada toque (ou a tecla Q) é uma troca nova;
+// o arranjo fica parado até a próxima. No modo Manual o botão mostra o número da troca ("Trocar agora (Q) · 7").
+// A contagem não entra no desfazer (como tocar/pausar): é um gesto de performance.
+(function (S) {
+  'use strict';
+  const { h } = S.dom;
+  function swapNow() {
+    const a = S.app, sw = a.project.modules.swap;
+    if (!sw.on || a.project.modules.levels.length < 3) return false;
+    a.dispatch({ type: 'ui', path: 'modules.swap.count', value: (sw.count | 0) + 1 });
+    return true;
+  }
+  S.ui.components.swapNow = function () {
+    const a = S.app;
+    const btn = h('button.btn.borda', { type: 'button' }, 'Trocar agora (Q)');
+    btn.addEventListener('click', swapNow);
+    const el = h('div.botoes', null, [btn]);
+    function update() {
+      const p = a.project, sw = p.modules.swap;
+      const off = !sw.on || p.modules.levels.length < 3;
+      btn.disabled = off;
+      btn.title = off ? 'Ligue Troca aleatória e use 3 níveis ou mais' : '';
+      btn.textContent = 'Trocar agora (Q)' + (sw.trigger === 'manual' && sw.count ? ' · ' + sw.count : '');
+    }
+    return { el, update };
+  };
+  S.ui.keys.add((e) => {
+    if ((e.key === 'q' || e.key === 'Q') && !e.ctrlKey && !e.metaKey && !e.altKey) return swapNow();
+    return false;
+  });
 })(window.SINAL = window.SINAL || {});
 
 </script>
