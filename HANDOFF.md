@@ -55,7 +55,7 @@ Ponte entre as duas conversas:
 | --- | --- | --- |
 | 0.1.0 | Fase 0 — documento de estrutura | **Feita** (#001) ⏸ |
 | 0.2.0 | Casca: núcleo (registro, parâmetros, relógio, **desfazer**), interface, demo, grade, imagem, Limiar, PNG | **Feita** (#002–#008) |
-| 0.3.0 | Dithering completo, Sinal e faixa do Sinal, webcam | **A fazer** (#009–#012) |
+| 0.3.0 | Dithering completo, Sinal e faixa do Sinal, webcam | **Feita** (#009–#012) |
 | 0.4.0 | Módulos e tons; LFO, ruído, Sortear, tecla Q | **A fazer** (#013–#017) ⏸ |
 | 0.5.0 | Texto variável (fvar), mapa de pixel, máscara | Roteiro |
 | 0.6.0 | Tinta e fundo, SVG, projeto JSON, autosave, predefinições | Roteiro ⏸ (fim da Fase 1) |
@@ -512,10 +512,40 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
     fechar a aba com a câmera ligada → a luz apaga. Negar a permissão uma vez para ver a mensagem.
 
 ### #012 — Fechar a 0.3.0
-- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.3.0
+- **Status:** Feito · **Prioridade:** P1 · **Versão alvo:** 0.3.0
 - **O que fazer:** checklist do doc 09, Firefox incluído; CHANGELOG, INSTRUCOES, tag `v0.3.0`, docx, publicação.
   **Não pare:** siga para o #013.
-- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+- **Resposta do VS Code:**
+  - **Checklist: SINAL v0.3.0** · 27/11/2026 · publicado pelo Claude do VS Code
+    - Antes de publicar
+      - [x] #009–#011 Feito, com resposta
+      - [x] Dúvidas abertas não bloqueiam a 0.3 (Pages desligado; sem Firefox nesta máquina)
+      - [x] `VERSION` = 0.3.0 em `src/config.js`
+      - [x] `CHANGELOG.md` com `[0.3.0] — 2026-11-27` e `[Não lançado]` vazio
+      - [x] `INSTRUCOES.txt` com versão, data, métodos, Sinal e câmera
+      - [x] Textos novos no doc 07 (Microfone; dica de Borda)
+      - [x] Visual conferido com o doc 08 (faixa do Sinal na tinta, trecho acima do valor em `--linha`)
+      - [x] `python tools/montar.py` depois da última mudança
+      - [x] `tests/logic_test.mjs`: 22 passaram (L1 incluído)
+      - [x] Busca por referências externas no `index.html`: nada além dos nomes de espaço do SVG
+      - [x] Projeto da versão anterior: não se aplica (sem projeto salvo antes da 0.6)
+    - Teste manual (no `index.html`, Edge sem janela)
+      - [x] `file://`: demo anda, console sem erro, rede vazia
+      - [x] Arrastar imagem (teste do #006 de novo: ok)
+      - [x] M8 (os 11 métodos), M9 (Sinal 100→0, faixa), M10 (câmera falsa: liga, para ao trocar e no `pagehide`)
+      - [x] PNG 4096 nítido
+      - [x] Tema claro/escuro; 375 px sem rolagem horizontal; Tab e Espaço
+      - [ ] Firefox: **não há Firefox nesta máquina** → teste do Raphael (M8 no Firefox está no pedido #009)
+    - Publicar
+      - [x] commit `#012 fecha a v0.3.0`, tag `v0.3.0`, push com as tags
+      - [x] `python tools/gerar_docx.py 0.3.0`, commit e push
+      - [ ] GitHub Pages: continua desligado (ver Dúvidas, #008)
+    - Depois de publicar
+      - [ ] Conferir `https://lama-av.github.io/SINAL/`: depende do Pages
+      - [x] Resposta preenchida e roteiro marcado
+  - **O que testar (Chrome e Firefox):** abrir uma foto e um logo branco sobre preto; passar pelos 11 métodos; puxar a
+    faixa do Sinal de 100 a 0 com Bayer 4×4 e com Atkinson; ligar a Câmera e conferir que a luz apaga ao trocar de
+    fonte e ao fechar a aba.
 
 ### 0.4.0 — Módulos, tons e controles vivos ⏸
 

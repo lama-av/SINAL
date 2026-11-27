@@ -1,5 +1,5 @@
 SINAL — instruções de uso
-Versão 0.2.0 · 26/11/2026
+Versão 0.3.0 · 27/11/2026
 
 COMO ABRIR
 - Dê duplo clique no index.html (abre no Chrome ou no Edge; não precisa de internet).
@@ -11,7 +11,14 @@ O QUE JÁ DÁ PARA FAZER
   use o botão "Abrir arquivo" ou cole uma imagem com Ctrl+V. A proporção passa a ser a do arquivo.
 - Grade: proporção, colunas (até 400), linhas automáticas ou manuais, Regular ou Hexagonal, Dispersão.
 - Imagem: Brilho, Contraste, Gama, Viés, Inverter.
-- Dithering: método Limiar (os outros métodos chegam na 0.3).
+- Dithering: Limiar; Ordenado (Bayer 2×2, 4×4, 8×8, Ruído azul); Difusão de erro (Floyd–Steinberg, Atkinson,
+  Jarvis–Judice–Ninke, Stucki, Sierra, com Serpentina); Meio-tom (o tom vira o tamanho do módulo).
+- Sinal (0–100): o controle principal. Em 100 a forma fica sólida; puxando para 0 ela se desfaz em pontos.
+  Use a faixa larga abaixo do canvas: clique, arraste, ou setas (Shift anda de 10 em 10).
+  Piso: quanto sobra em 0 (0,5 = metade). Prender contorno: a borda da forma fica sempre acesa (Borda 1–3).
+  Dica: o Limiar só liga e desliga; para ver os pontos aparecerem, use Bayer, Ruído azul ou Atkinson.
+- Câmera: botão Câmera na seção Fonte. A luz da câmera apaga quando você troca de fonte ou fecha a aba.
+  Microfone: liga junto se marcado (será usado na gravação de vídeo, na 0.9).
 - Exportar PNG no lado maior de 1080, 2160, 3840 ou um tamanho próprio até 4096 px. Ctrl+E repete.
 - Desfazer e refazer tudo: Ctrl+Z e Shift+Ctrl+Z (no Mac, Cmd). Arrastar um controle conta como um passo só.
 
@@ -24,7 +31,7 @@ CONTROLES
 
 LIMITES CONHECIDOS
 - Grades acima de 200×200 avisam que a prévia pode ficar lenta. A exportação não muda.
-- Câmera chega na 0.3; módulos e níveis de tom na 0.4; texto em fonte variável e mapa de pixel na 0.5;
+- Módulos e níveis de tom na 0.4; texto em fonte variável e mapa de pixel na 0.5;
   salvar e abrir projeto na 0.6.
 - Suas imagens e vídeos ficam só no navegador. Nada é enviado para lugar nenhum.
 

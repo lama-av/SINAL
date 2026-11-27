@@ -1,6 +1,6 @@
 # Documentação do SINAL
 
-Leia na ordem se estiver chegando agora. Cada arquivo começa pela conclusão. Estado atual: **0.2.0** (casca: primeira versão que abre).
+Leia na ordem se estiver chegando agora. Cada arquivo começa pela conclusão. Estado atual: **0.3.0** (dithering completo e Sinal).
 
 | # | Documento | Resumo |
 | --- | --- | --- |
