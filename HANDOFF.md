@@ -434,17 +434,30 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
 ### 0.3.0 — Dithering e Sinal
 
 ### #009 — Todos os métodos de dithering
-- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.3.0
+- **Status:** Feito · **Prioridade:** P1 · **Versão alvo:** 0.3.0
 - **Origem:** brief §5; doc 05 pilar 3; doc 03 (fontes dos algoritmos)
 - **O que fazer:** `render/dither/ordered.js` (Bayer 2×2, 4×4, 8×8; ruído azul void-and-cluster gerado na carga com
   semente fixa), `render/dither/diffusion.js` (um núcleo + kernels Floyd–Steinberg, Atkinson, JJN, Stucki, Sierra;
   serpentina), `render/dither/halftone.js` (Meio-tom: tom vira escala). Cada um é uma entrada de registro com
   grupo e rótulo do doc 07.
 - **Pronto quando:**
-  - [ ] L10, L11, L12 passam
-  - [ ] M8 passa (Chrome e Firefox)
+  - [x] L10, L11, L12 passam
+  - [ ] M8 passa (Chrome e Firefox) — Chrome/Edge sim; Firefox fica para o Raphael
 - **Arquivos prováveis:** `src/render/dither/*`
-- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+- **Resposta do VS Code:**
+  - **O que mudou:** `render/dither/ordered.js` (Bayer 2×2, 4×4, 8×8 gerados recursivamente; ruído azul 64×64 pelo
+    void-and-cluster de Ulichney, com semente fixa, gerado na primeira vez que é usado: 63 ms no Edge),
+    `render/dither/diffusion.js` (um núcleo + tabela de kernels: Floyd–Steinberg, Atkinson, Jarvis–Judice–Ninke,
+    Stucki, Sierra; Serpentina ligada por padrão), `render/dither/halftone.js` (Meio-tom: escala = raiz do tom, para a
+    área acompanhar o tom). Todos multinível (2–16) e entradas do registro com grupo e rótulo do doc 07.
+  - **Trocar de método** traz os padrões dos parâmetros do novo (Serpentina aparece só na difusão de erro).
+  - **Conferido no navegador:** os 11 métodos desenham na demo, sem erro no console; o menu Método agrupa em
+    "Ordenado" e "Difusão de erro".
+  - **Testes:** L10 (determinismo e densidade crescente em todos), L11 (pesos; Atkinson = 6/8; serpentina),
+    L12 (Bayer conferido; ruído azul é permutação de 0…4095 e tem impressão digital fixa) → 20 passaram.
+  - **Ficou de fora:** M8 no Firefox (não há Firefox nesta máquina; ver Dúvidas).
+  - **O que testar (Chrome e Firefox):** M8: na demo e numa foto, passar por todos os métodos; ligar e desligar
+    Serpentina em Floyd–Steinberg.
 
 ### #010 — Sinal e a faixa do Sinal
 - **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.3.0

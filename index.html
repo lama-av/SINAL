@@ -767,7 +767,15 @@ select.lista {
       ] },
       { id: 'dither', label: 'Dithering', side: 'left', open: true, items: [
         { path: 'dither.algo', type: 'enum', label: 'Método', default: 'threshold', ui: 'select',
-          options: ditherOptions.length ? ditherOptions : [{ value: 'threshold', label: 'Limiar' }] },
+          options: ditherOptions.length ? ditherOptions : [{ value: 'threshold', label: 'Limiar' }],
+          // trocar de método traz os padrões dos parâmetros do novo (mantém os de mesmo nome)
+          onChange: (p) => {
+            const e = S.registry.get('dither', p.dither.algo);
+            const prev = p.dither.params || {};
+            const next = S.registry.defaults(e);
+            for (const k of Object.keys(next)) if (prev[k] !== undefined) next[k] = prev[k];
+            return P.setIn(p, 'dither.params', next);
+          } },
         { ui: 'stageParams', kind: 'dither' }
       ].concat(S.project && S.project.extraItems ? S.project.extraItems('dither') : []) },
       { id: 'export', label: 'Exportar', side: 'right', open: true, items: [{ ui: 'export' }] }
@@ -1239,6 +1247,200 @@ select.lista {
       const L = o.levels;
       for (let i = 0; i < tone.length; i++) out[i] = quantize(tone[i], L);
       fillScale(o.scale);
+    }
+  });
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/render/dither/ordered.js ---
+// render/dither/ordered.js — dithering ordenado: matrizes de Bayer (Bayer, 1973) e ruído azul gerado na carga pelo
+// método void-and-cluster (Ulichney, 1993), com semente fixa: igual em toda carga, nada copiado de textura pronta.
+// Multinível: q = tom × (L−1); sobe um nível quando a parte fracionária passa do limiar da matriz.
+(function (S) {
+  'use strict';
+
+  // Bayer recursivo: M(2n) = [[4M, 4M+2], [4M+3, 4M+1]]. Devolve postos 0…n²−1.
+  function bayer(n) {
+    let m = [0], size = 1;
+    while (size < n) {
+      const next = new Array(size * size * 4);
+      const s2 = size * 2;
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+        const v = m[y * size + x] * 4;
+        next[y * s2 + x] = v;
+        next[y * s2 + x + size] = v + 2;
+        next[(y + size) * s2 + x] = v + 3;
+        next[(y + size) * s2 + x + size] = v + 1;
+      }
+      m = next; size = s2;
+    }
+    return m;
+  }
+
+  // Ruído azul 64×64 por void-and-cluster. Energia com núcleo gaussiano (σ = 1,5) em toro, janela de raio 6.
+  const BN = 64;
+  let blueRanks = null;
+  function blueNoise() {
+    if (blueRanks) return blueRanks;
+    const N = BN, NN = N * N, R = 6, sigma = 1.5;
+    const ker = [];
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) ker.push([dx, dy, Math.exp(-(dx * dx + dy * dy) / (2 * sigma * sigma))]);
+    const E = new Float64Array(NN);
+    const bits = new Uint8Array(NN);
+    function splat(i, sign) {
+      const x = i % N, y = (i / N) | 0;
+      for (const [dx, dy, w] of ker) E[((y + dy + N) % N) * N + ((x + dx + N) % N)] += sign * w;
+    }
+    const pick = (want, best) => {   // want=1: maior energia entre os 1 (aglomerado); want=0: menor entre os 0 (vazio)
+      let bi = -1, bv = best ? -Infinity : Infinity;
+      for (let i = 0; i < NN; i++) if (bits[i] === want) {
+        if (best ? E[i] > bv : E[i] < bv) { bv = E[i]; bi = i; }
+      }
+      return bi;
+    };
+    // padrão inicial: ~10% de pontos, semeado
+    const rnd = S.prng.create(0x5167a1);
+    const ones = Math.round(NN * 0.1);
+    let placed = 0;
+    while (placed < ones) { const i = rnd.int(NN); if (!bits[i]) { bits[i] = 1; splat(i, 1); placed++; } }
+    // espalha: move o ponto mais aglomerado para o maior vazio até estabilizar
+    for (let guard = 0; guard < NN * 4; guard++) {
+      const c = pick(1, true);
+      bits[c] = 0; splat(c, -1);
+      const v = pick(0, false);
+      bits[v] = 1; splat(v, 1);
+      if (v === c) break;
+    }
+    const rank = new Uint16Array(NN);
+    const proto = bits.slice(), protoE = E.slice();
+    // fase 1: tira os pontos do padrão do mais aglomerado para o menos → postos descendentes
+    for (let r = ones - 1; r >= 0; r--) { const c = pick(1, true); bits[c] = 0; splat(c, -1); rank[c] = r; }
+    // fase 2 e 3: a partir do padrão, preenche o maior vazio → postos ascendentes até o fim
+    bits.set(proto); E.set(protoE);
+    for (let r = ones; r < NN; r++) { const v = pick(0, false); bits[v] = 1; splat(v, 1); rank[v] = r; }
+    blueRanks = rank;
+    return rank;
+  }
+
+  function makeRun(getMatrix) {
+    let cache = null;
+    return function run(tone, out, o) {
+      if (!cache) {
+        const m = getMatrix();
+        const n = Math.round(Math.sqrt(m.length));
+        const th = new Float32Array(m.length);
+        for (let i = 0; i < m.length; i++) th[i] = (m[i] + 0.5) / m.length;
+        cache = { n, th };
+      }
+      const { n, th } = cache, cols = o.cols, L1 = o.levels - 1;
+      for (let i = 0, r = 0, c = 0; i < tone.length; i++) {
+        const q = tone[i] * L1;
+        let b = Math.floor(q);
+        if (b >= L1) b = L1;
+        else if (q - b > th[(r % n) * n + (c % n)]) b++;
+        out[i] = b < 0 ? 0 : b;
+        if (++c === cols) { c = 0; r++; }
+      }
+      S.ditherBase.fillScale(o.scale);
+    };
+  }
+
+  const G = 'Ordenado';
+  S.registry.add({ kind: 'dither', id: 'bayer2', label: 'Bayer 2×2', group: G, since: '0.3.0', params: [], run: makeRun(() => bayer(2)) });
+  S.registry.add({ kind: 'dither', id: 'bayer4', label: 'Bayer 4×4', group: G, since: '0.3.0', params: [], run: makeRun(() => bayer(4)) });
+  S.registry.add({ kind: 'dither', id: 'bayer8', label: 'Bayer 8×8', group: G, since: '0.3.0', params: [], run: makeRun(() => bayer(8)) });
+  S.registry.add({ kind: 'dither', id: 'blue-noise', label: 'Ruído azul', group: G, since: '0.3.0', params: [], run: makeRun(blueNoise) });
+
+  S.ordered = { bayer, blueNoise, BN };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/render/dither/diffusion.js ---
+// render/dither/diffusion.js — difusão de erro: um núcleo só e uma tabela de pesos por método.
+// Floyd–Steinberg (1976), Jarvis–Judice–Ninke (1976), Stucki (1981), Sierra (1989) e Atkinson (que espalha só 6/8 do
+// erro, de propósito: os claros e escuros "estouram" e o contraste sobe). Serpentina: linhas ímpares da direita
+// para a esquerda (espelha o núcleo). Sempre a mesma ordem → determinístico.
+(function (S) {
+  'use strict';
+  const { quantize } = S.ditherBase;
+
+  // [dx, dy, peso] já divididos pelo total.
+  function k(div, list) { return list.map(([dx, dy, w]) => [dx, dy, w / div]); }
+  const KERNELS = {
+    'floyd-steinberg': k(16, [[1, 0, 7], [-1, 1, 3], [0, 1, 5], [1, 1, 1]]),
+    atkinson: k(8, [[1, 0, 1], [2, 0, 1], [-1, 1, 1], [0, 1, 1], [1, 1, 1], [0, 2, 1]]),
+    jjn: k(48, [[1, 0, 7], [2, 0, 5], [-2, 1, 3], [-1, 1, 5], [0, 1, 7], [1, 1, 5], [2, 1, 3],
+      [-2, 2, 1], [-1, 2, 3], [0, 2, 5], [1, 2, 3], [2, 2, 1]]),
+    stucki: k(42, [[1, 0, 8], [2, 0, 4], [-2, 1, 2], [-1, 1, 4], [0, 1, 8], [1, 1, 4], [2, 1, 2],
+      [-2, 2, 1], [-1, 2, 2], [0, 2, 4], [1, 2, 2], [2, 2, 1]]),
+    sierra: k(32, [[1, 0, 5], [2, 0, 3], [-2, 1, 2], [-1, 1, 4], [0, 1, 5], [1, 1, 4], [2, 1, 2],
+      [-1, 2, 2], [0, 2, 3], [1, 2, 2]])
+  };
+
+  let buf = null;
+  function diffuse(tone, out, cols, rows, L, kernel, serpentine) {
+    const n = cols * rows;
+    if (!buf || buf.length < n) buf = new Float32Array(n);
+    buf.set(tone.length === n ? tone : tone.subarray(0, n));
+    const L1 = L - 1;
+    for (let y = 0; y < rows; y++) {
+      const rev = serpentine && (y & 1);
+      for (let s = 0; s < cols; s++) {
+        const x = rev ? cols - 1 - s : s;
+        const i = y * cols + x;
+        const v = buf[i];
+        const q = quantize(v < 0 ? 0 : v > 1 ? 1 : v, L);
+        out[i] = q;
+        const err = v - q / L1;
+        if (err === 0) continue;
+        for (let j = 0; j < kernel.length; j++) {
+          const kk = kernel[j];
+          const nx = x + (rev ? -kk[0] : kk[0]), ny = y + kk[1];
+          if (nx < 0 || nx >= cols || ny >= rows) continue;
+          buf[ny * cols + nx] += err * kk[2];
+        }
+      }
+    }
+  }
+
+  const LABELS = { 'floyd-steinberg': 'Floyd–Steinberg', atkinson: 'Atkinson', jjn: 'Jarvis–Judice–Ninke', stucki: 'Stucki', sierra: 'Sierra' };
+  for (const id of Object.keys(KERNELS)) {
+    S.registry.add({
+      kind: 'dither', id, label: LABELS[id], group: 'Difusão de erro', since: '0.3.0',
+      params: [{ id: 'serpentine', type: 'bool', label: 'Serpentina', default: true }],
+      run(tone, out, o) {
+        diffuse(tone, out, o.cols, o.rows, o.levels, KERNELS[id], o.params ? o.params.serpentine !== false : true);
+        S.ditherBase.fillScale(o.scale);
+      }
+    });
+  }
+
+  S.diffusion = { KERNELS, diffuse };
+})(window.SINAL = window.SINAL || {});
+
+</script>
+<script>
+// --- src/render/dither/halftone.js ---
+// render/dither/halftone.js — Meio-tom: não binariza; o tom vira a escala do módulo (como a retícula da gráfica).
+// A escala é a raiz do tom, para a ÁREA do módulo acompanhar o tom (ponto com metade da área = tom 0,5).
+(function (S) {
+  'use strict';
+  const { quantize } = S.ditherBase;
+  const EPS = 1 / 512;
+  S.registry.add({
+    kind: 'dither', id: 'halftone', label: 'Meio-tom', group: '', since: '0.3.0',
+    params: [],
+    scales: true,   // o desenho usa a escala por célula (sem o caminho rápido de quadrados cheios)
+    run(tone, out, o) {
+      const L = o.levels;
+      for (let i = 0; i < tone.length; i++) {
+        const v = tone[i];
+        if (v <= EPS) { out[i] = 0; if (o.scale) o.scale[i] = 0; continue; }
+        out[i] = Math.max(1, quantize(v, L));
+        if (o.scale) o.scale[i] = Math.sqrt(v);
+      }
     }
   });
 })(window.SINAL = window.SINAL || {});
@@ -2244,7 +2446,11 @@ select.lista {
           }
           if (a.gesture === 'begin') { h.begin(); app.gesture = true; }
           const changed = P.get(app.project, a.path) !== v;
-          if (changed) h.commit(P.deepFreeze(P.setIn(app.project, a.path, v)), a.label || a.path);
+          if (changed) {
+            let next = P.setIn(app.project, a.path, v);
+            if (decl && decl.onChange) next = decl.onChange(next);
+            h.commit(P.deepFreeze(next), a.label || a.path);
+          }
           if (a.gesture === 'end') { h.end(a.label || a.path); app.gesture = false; }
           if (changed || a.gesture) app._changed();
           break;

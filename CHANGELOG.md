@@ -5,6 +5,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado
+- Todos os métodos de dithering: Bayer 2×2/4×4/8×8, Ruído azul (void-and-cluster gerado na carga), Floyd–Steinberg, Atkinson, Jarvis–Judice–Ninke, Stucki, Sierra com Serpentina, e Meio-tom (#009).
+
 ## [0.2.0] — 2026-11-26
 
 Casca: primeira versão que abre. Demo andando, interface completa, imagem e vídeo, grade, ajustes, Limiar, desfazer e PNG.

@@ -47,7 +47,15 @@
       ] },
       { id: 'dither', label: 'Dithering', side: 'left', open: true, items: [
         { path: 'dither.algo', type: 'enum', label: 'Método', default: 'threshold', ui: 'select',
-          options: ditherOptions.length ? ditherOptions : [{ value: 'threshold', label: 'Limiar' }] },
+          options: ditherOptions.length ? ditherOptions : [{ value: 'threshold', label: 'Limiar' }],
+          // trocar de método traz os padrões dos parâmetros do novo (mantém os de mesmo nome)
+          onChange: (p) => {
+            const e = S.registry.get('dither', p.dither.algo);
+            const prev = p.dither.params || {};
+            const next = S.registry.defaults(e);
+            for (const k of Object.keys(next)) if (prev[k] !== undefined) next[k] = prev[k];
+            return P.setIn(p, 'dither.params', next);
+          } },
         { ui: 'stageParams', kind: 'dither' }
       ].concat(S.project && S.project.extraItems ? S.project.extraItems('dither') : []) },
       { id: 'export', label: 'Exportar', side: 'right', open: true, items: [{ ui: 'export' }] }

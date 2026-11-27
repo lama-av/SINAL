@@ -73,7 +73,11 @@
           }
           if (a.gesture === 'begin') { h.begin(); app.gesture = true; }
           const changed = P.get(app.project, a.path) !== v;
-          if (changed) h.commit(P.deepFreeze(P.setIn(app.project, a.path, v)), a.label || a.path);
+          if (changed) {
+            let next = P.setIn(app.project, a.path, v);
+            if (decl && decl.onChange) next = decl.onChange(next);
+            h.commit(P.deepFreeze(next), a.label || a.path);
+          }
           if (a.gesture === 'end') { h.end(a.label || a.path); app.gesture = false; }
           if (changed || a.gesture) app._changed();
           break;
