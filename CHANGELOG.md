@@ -20,6 +20,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - Cadeia de render com cache por estágio, demo inicial (degradê + "PICO"), Limiar, módulo Quadrado, caminho rápido para quadrados cheios e modo de depuração (#004).
 - Interface: topo fixo, três colunas, seções recolhíveis geradas pelas declarações, slider + campo numérico, tema escuro/claro, abas no tablet, tudo empilhado no celular, avisos em bloco invertido (#005).
 - Abrir imagem e vídeo por arrastar e soltar, botão ou Ctrl+V; tipo reconhecido pelo conteúdo; SVG sanitizado; vídeo em loop preso ao relógio; troca de fonte com desfazer; aviso de grade densa uma vez (#006).
+- Exportar PNG no tamanho final (1080, 2160, 3840 ou próprio até 4096 no lado maior), Ctrl/Cmd+E repete o último, barra e Cancelar depois de 1 s (#007).
 
 ### Mudado
 - **Produção liberada:** pedidos #002–#017 (0.2.0 → 0.4.0) no `HANDOFF.md`, com parada no #017.

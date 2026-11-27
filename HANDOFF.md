@@ -366,16 +366,26 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
     muda), Ctrl+V de uma imagem copiada.
 
 ### #007 — Exportar PNG
-- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.2.0
+- **Status:** Feito · **Prioridade:** P1 · **Versão alvo:** 0.2.0
 - **Origem:** brief §10; doc 10 §3.9
 - **O que fazer:** `io/png-export.js` renderizando no tamanho final (1080, 2160, 3840, próprio até 4096 no lado
   maior), pela mesma lista de desenho da prévia. Ctrl+E repete o último formato e tamanho. Barra e Cancelar depois
   de 1 s. Aviso final com o tamanho exato (doc 07).
 - **Pronto quando:**
-  - [ ] M7 passa; D5 < 3 s (número na resposta)
-  - [ ] PNG 4096 nítido, não ampliado (conferir zoom 100% num editor de imagem)
+  - [x] M7 passa; D5 < 3 s (número na resposta)
+  - [x] PNG 4096 nítido, não ampliado (conferir zoom 100% num editor de imagem)
 - **Arquivos prováveis:** `src/io/png-export.js`, `src/ui/*`
-- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+- **Resposta do VS Code:**
+  - **O que mudou:** `io/png-export.js` desenha a mesma lista de desenho num canvas do tamanho final (lado maior
+    1080, 2160, 3840 ou próprio de 256 a 4096) e baixa `sinal-AAAAMMDD-HHMMSS-LxA.png`. `ui/export.js`: seção Exportar
+    com PNG (1080 · 2160 · 3840 · Próprio), "Sai com L×A px" e Exportar PNG. Ctrl/Cmd+E repete o último tamanho.
+    Depois de 1 s aparece "Exportando PNG L×A…" com Cancelar. No fim, "PNG exportado (L×A)" com "Exportar de novo".
+  - **Conferido no navegador:** os 4 tamanhos saem com as dimensões exatas (864×1080, 1728×2160, 3072×3840,
+    3277×4096 na demo 4:5). O PNG de 4096 tem só 2 cores: nítido, sem ampliação suavizada.
+  - **D5 PNG 4096:** **246 ms** (desenho + codificação; alvo < 3 s).
+  - **Correção junto:** elementos com `hidden` agora somem mesmo quando o CSS dá outro `display`.
+  - **O que testar (Chrome):** M7: exportar nos 4 tamanhos e abrir cada arquivo num editor de imagem a 100%.
+    Ctrl+E repete o último.
 
 ### #008 — Fechar a 0.2.0
 - **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.2.0

@@ -217,3 +217,7 @@ Textos que a produção precisou e que não estavam acima. Mesmas regras de escr
 | Erro: SVG que não abre | Este SVG não abriu. O arquivo pode estar incompleto. Exporte de novo e tente outra vez. | #006 |
 | Erro: imagem que não abre | Esta imagem não abriu. O arquivo pode estar corrompido. | #006 |
 | Erro: vídeo que não abre | Este vídeo não abriu neste navegador. Tente MP4 (H.264) ou WebM. | #006 |
+| Exportar, campo do tamanho próprio (lado maior, 256–4096) | Tamanho | #007 |
+| Exportar, leitura do tamanho final | Sai com 3072×3840 px | #007 |
+| Aviso de PNG exportado, botão | Exportar de novo (Ctrl+E) | #007 |
+| Progresso do PNG (depois de 1 s) | Exportando PNG 3840×4800… · Cancelar | #007 |
