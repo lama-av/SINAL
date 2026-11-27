@@ -1,10 +1,31 @@
 SINAL — instruções de uso
-Versão 0.1.0 · 26/11/2026
+Versão 0.2.0 · 26/11/2026
 
-Ainda não há app. Esta versão é o documento de estrutura (Fase 0): docs/05-estrutura.md.
+COMO ABRIR
+- Dê duplo clique no index.html (abre no Chrome ou no Edge; não precisa de internet).
+- Ou use a versão publicada: https://lama-av.github.io/SINAL/
 
-Quando existir (a partir da 0.2.0):
-- Abra o arquivo index.html no Chrome (duplo clique funciona; não precisa de internet).
-- Ou use a versão publicada: https://lama-av.github.io/Sinal/
+O QUE JÁ DÁ PARA FAZER
+- A demo abre andando: degradê + "PICO". Espaço toca ou pausa; Reiniciar volta ao começo.
+- Trazer o seu material: arraste uma imagem (PNG, JPEG, WebP, SVG) ou um vídeo (MP4, WebM) para o canvas,
+  use o botão "Abrir arquivo" ou cole uma imagem com Ctrl+V. A proporção passa a ser a do arquivo.
+- Grade: proporção, colunas (até 400), linhas automáticas ou manuais, Regular ou Hexagonal, Dispersão.
+- Imagem: Brilho, Contraste, Gama, Viés, Inverter.
+- Dithering: método Limiar (os outros métodos chegam na 0.3).
+- Exportar PNG no lado maior de 1080, 2160, 3840 ou um tamanho próprio até 4096 px. Ctrl+E repete.
+- Desfazer e refazer tudo: Ctrl+Z e Shift+Ctrl+Z (no Mac, Cmd). Arrastar um controle conta como um passo só.
+
+CONTROLES
+- Arraste o slider ou digite no campo (vírgula ou ponto). Enter confirma, Esc volta ao valor de antes.
+- Shift enquanto arrasta: ajuste fino. Setas, Home, End, PageUp e PageDown também funcionam.
+- A roda do mouse só mexe no controle que está com foco.
+- Clique duplo no nome de um controle: volta ao valor padrão.
+- Tema claro ou escuro no botão do canto direito do topo (fica salvo).
+
+LIMITES CONHECIDOS
+- Grades acima de 200×200 avisam que a prévia pode ficar lenta. A exportação não muda.
+- Câmera chega na 0.3; módulos e níveis de tom na 0.4; texto em fonte variável e mapa de pixel na 0.5;
+  salvar e abrir projeto na 0.6.
+- Suas imagens e vídeos ficam só no navegador. Nada é enviado para lugar nenhum.
 
 Este arquivo é atualizado a cada mudança visível, com versão e data no topo.

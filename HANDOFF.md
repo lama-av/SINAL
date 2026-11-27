@@ -54,7 +54,7 @@ Ponte entre as duas conversas:
 | Versão | Nome | Situação |
 | --- | --- | --- |
 | 0.1.0 | Fase 0 — documento de estrutura | **Feita** (#001) ⏸ |
-| 0.2.0 | Casca: núcleo (registro, parâmetros, relógio, **desfazer**), interface, demo, grade, imagem, Limiar, PNG | **A fazer** (#002–#008) |
+| 0.2.0 | Casca: núcleo (registro, parâmetros, relógio, **desfazer**), interface, demo, grade, imagem, Limiar, PNG | **Feita** (#002–#008) |
 | 0.3.0 | Dithering completo, Sinal e faixa do Sinal, webcam | **A fazer** (#009–#012) |
 | 0.4.0 | Módulos e tons; LFO, ruído, Sortear, tecla Q | **A fazer** (#013–#017) ⏸ |
 | 0.5.0 | Texto variável (fvar), mapa de pixel, máscara | Roteiro |
@@ -388,13 +388,48 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
     Ctrl+E repete o último.
 
 ### #008 — Fechar a 0.2.0
-- **Status:** A fazer · **Prioridade:** P1 · **Versão alvo:** 0.2.0
+- **Status:** Feito · **Prioridade:** P1 · **Versão alvo:** 0.2.0
 - **O que fazer:** checklist do doc 09 inteiro (M1 e M28 incluídos), `INSTRUCOES.txt` com o que já dá para fazer,
   CHANGELOG, tag `v0.2.0`, docx, publicação no GitHub Pages. **Não pare:** siga para o #009.
 - **Pronto quando:**
-  - [ ] Checklist colado e marcado nesta resposta
+  - [x] Checklist colado e marcado nesta resposta
   - [ ] `https://lama-av.github.io/Sinal/` mostra a 0.2.0
-- **Resposta do VS Code:** _(preenchido pelo VS Code)_
+- **Resposta do VS Code:**
+  - **Checklist: SINAL v0.2.0** · 26/11/2026 · publicado pelo Claude do VS Code (produção liberada pelo chat)
+    - Antes de publicar
+      - [x] #002–#007 Feito, com resposta
+      - [x] Dúvidas abertas não bloqueiam a 0.2 (ver "Dúvidas do VS Code": Pages desligado, Firefox ausente aqui)
+      - [x] `VERSION` = 0.2.0 em `src/config.js`
+      - [x] `CHANGELOG.md` com `[0.2.0] — 2026-11-26` e `[Não lançado]` vazio
+      - [x] `INSTRUCOES.txt` com versão, data e o que já dá para fazer
+      - [x] Textos novos conferidos com o doc 07 (seção "Rótulos acrescentados na produção")
+      - [x] Visual conferido com o doc 08 (capturas em 1440, 1024 e 375 px; tema claro e escuro)
+      - [x] `python tools/montar.py` depois da última mudança
+      - [x] `tests/logic_test.mjs`: 17 passaram (inclui L1 `VERSION` do `index.html` = `config.js`)
+      - [x] Busca por referências externas no `index.html`: nada além dos nomes de espaço do SVG
+      - [x] Projeto da versão anterior: não se aplica (não há projeto salvo antes da 0.6)
+    - Teste manual (no `index.html`, Edge sem janela pelo `tests/navegador/verificar.py`)
+      - [x] Abre por `file://`, demo aparece e anda, console sem erro (página pronta em ~0,9 s, M1)
+      - [x] Rede: nenhuma requisição por `file://`. Por servidor local (M28), só o `favicon.ico` que o navegador pede
+            sozinho; corrigido com ícone embutido na página
+      - [x] Arrastar imagem: vira fonte, proporção acompanha (M2); vídeo em loop (M3)
+      - [x] Recursos da versão: M4, M5, M6, M7 (ver respostas #005–#007)
+      - [x] PNG 4096: 3277×4096, nítido (2 cores), 246 ms
+      - [x] Tema claro e escuro, salvo no `localStorage`
+      - [x] 375 px sem rolagem horizontal
+      - [ ] Firefox: **não há Firefox nesta máquina** → fica para o Raphael. Safari: sem Mac por perto
+      - [x] Teclado: Tab na ordem do doc 10 §7 com foco visível; Espaço toca/pausa
+    - Publicar
+      - [x] commit `#008 fecha a v0.2.0`, tag `v0.2.0`, `git push origin main --tags`
+      - [x] `python tools/gerar_docx.py 0.2.0` → `docs/versoes/Sinal_Documentacao_v0.2.0.docx`, commit e push
+      - [ ] GitHub Pages: **ainda desligado no repositório** (o endereço responde 404). Precisa de um clique do
+            Raphael: Settings → Pages → Branch `main`, pasta `/ (root)`. Ver "Dúvidas do VS Code"
+    - Depois de publicar
+      - [ ] Abrir `https://lama-av.github.io/SINAL/` com Ctrl+Shift+R: espera o Pages ser ligado
+      - [x] Resposta preenchida e roteiro marcado
+  - **O que testar (Chrome e Firefox):** abrir o `index.html` com duplo clique; a demo anda; arrastar uma foto;
+    mexer em Colunas, Contraste e Inverter; Ctrl+Z e Shift+Ctrl+Z; exportar PNG 3840 e abrir; tema claro; DevTools a
+    375 px.
 
 ### 0.3.0 — Dithering e Sinal
 
@@ -518,6 +553,16 @@ o pandoc portátil (https://pandoc.org/installing.html, o .zip para Windows) e r
 
 - ~~**#001 (26/11):** as 6 perguntas do fim de `docs/05-estrutura.md`.~~ **Respondidas pelo chat em 26/11** — ver
   "Respostas do chat" no #001; incorporadas em "Decisões do chat" no doc 05.
+- **#008 (26/11) — GitHub Pages desligado.** `https://lama-av.github.io/SINAL/` responde 404: o Pages nunca foi ligado
+  no repositório e o VS Code não tem acesso às configurações. Raphael: Settings → Pages → "Deploy from a branch" →
+  `main` / `/ (root)` → Save. O repositório se chama `SINAL` (maiúsculas), então o endereço é `/SINAL/`, não `/Sinal/`
+  como no doc 09 e no doc 04. Segui sem parar (as tags e o `index.html` já estão no `main`).
+- **#008 (26/11) — sem Firefox nesta máquina.** Todos os testes automáticos rodaram no Edge (Chromium). Os itens
+  "Firefox" do checklist e o M8 da 0.3 ficam para o teste manual do Raphael.
+- **#004 (26/11) — tinta padrão até a 0.6.** Sem a seção Tinta e fundo, a arte sai em branco sobre preto (Tela,
+  fósforo Branco P4). Se preferir outro padrão (ex.: Verde P1), é uma linha em `core/project.js`.
+- **#006 (26/11) — fonte e projeto antes da hora.** Soltar uma fonte ou um JSON no canvas mostra "Fontes chegam na
+  versão 0.5…" / "Abrir projeto chega na versão 0.6…" (rótulos novos no doc 07). Decidi pelo mais simples.
 
 ## Feitos
 

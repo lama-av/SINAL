@@ -5,6 +5,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+## [0.2.0] — 2026-11-26
+
+Casca: primeira versão que abre. Demo andando, interface completa, imagem e vídeo, grade, ajustes, Limiar, desfazer e PNG.
+
 ### Adicionado
 - `docs/07-textos-da-interface.md`: voz, vocabulário, rótulos de todas as regiões, mensagens de referência e atalhos.
 - `docs/08-direcao-visual.md`: tokens de cor e tipografia, grade de 4 px, layout desktop/tablet/mobile e a faixa do
@@ -23,6 +27,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - Exportar PNG no tamanho final (1080, 2160, 3840 ou próprio até 4096 no lado maior), Ctrl/Cmd+E repete o último, barra e Cancelar depois de 1 s (#007).
 
 ### Mudado
+- Fechamento da 0.2.0 com o checklist do doc 09; ícone da aba embutido (nenhuma requisição de favicon) (#008).
 - **Produção liberada:** pedidos #002–#017 (0.2.0 → 0.4.0) no `HANDOFF.md`, com parada no #017.
 - Desfazer/refazer sobe da 0.6 para a 0.2 (doc 10 troca confirmações por Desfazer). L25 e M21 valem desde a 0.2.
 - Decididas as duas perguntas do doc 10: roda do mouse só com foco; abrir projeto pode ser desfeito.

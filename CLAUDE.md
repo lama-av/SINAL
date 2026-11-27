@@ -18,7 +18,8 @@ Família: **Motor KV** (motion procedural), **Grão** (caderno riso, `lama-av/Gr
 
 - **0.0.0 (26/11/2026):** esqueleto do repositório e versionamento. Sem código.
 - **0.1.0 (26/11/2026):** Fase 0 entregue: `docs/05-estrutura.md`, `docs/06-lista-de-testes.md`, ADR-002 a 005.
-- **Fase 0 aprovada no chat (26/11).** Próximo: 0.2.0, quando o chat liberar o pedido no `HANDOFF.md`.
+- **0.2.0 (26/11/2026):** casca: demo, interface, imagem e vídeo, grade, ajustes, Limiar, desfazer, PNG (#002–#008).
+- Produção liberada até o #017 (0.4.0, ⏸).
 - Roteiro de versões: `docs/04-versionamento.md`. Escopo e fora de escopo: `docs/02-escopo.md`.
 
 ## Pedidos de implementação → `HANDOFF.md`

@@ -1,6 +1,6 @@
 # Documentação do SINAL
 
-Leia na ordem se estiver chegando agora. Cada arquivo começa pela conclusão. Estado atual: **0.1.0** (Fase 0: estrutura aprovada em 26/11).
+Leia na ordem se estiver chegando agora. Cada arquivo começa pela conclusão. Estado atual: **0.2.0** (casca: primeira versão que abre).
 
 | # | Documento | Resumo |
 | --- | --- | --- |
